@@ -1,0 +1,18 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+AKH Logo.png
+AKH Logbuch_2026 - Logbuch.csv
+*.swp
+node_modules/
+dist/
+test-results/
+screenshot-*.png
+test-*.js
+
+# Local environment / secrets
+.env
+*.local

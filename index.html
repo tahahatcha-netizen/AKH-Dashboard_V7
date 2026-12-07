@@ -1,0 +1,4426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Albertinen Krankenhaus Dashboard V7</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "@speckle/viewer": "https://esm.sh/@speckle/viewer@2.31.14",
+        "@speckle/objectloader2": "https://esm.sh/@speckle/objectloader2@2.31.14",
+        "hyparquet": "https://esm.sh/hyparquet@1.33.1",
+        "hyparquet-compressors": "https://esm.sh/hyparquet-compressors@1.1.3?external=hyparquet"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #283548;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      display: block;
+      width: 130px;
+      max-width: 24vw;
+      height: auto;
+      flex: 0 0 auto;
+      border-radius: 4px;
+      background: #fff;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      min-height: 0;
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .selection-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .selection-hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .selection-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .selection-buttons button {
+      max-width: 100%;
+      text-align: left;
+      white-space: normal;
+    }
+
+    .selection-buttons button[aria-pressed="true"] {
+      background: #0c4a6e;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
+    .selection-state {
+      display: none;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    button:hover {
+      background: #2b3b54;
+    }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: #0369a1;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+
+    .dot.ok {
+      background: var(--accent-2);
+    }
+
+    .dot.err {
+      background: var(--danger);
+    }
+
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+
+    .tab-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      padding: 14px;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .tab-view.active {
+      display: flex;
+    }
+
+    .viewer-shell {
+      position: relative;
+      flex: 1;
+      min-height: 440px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    #speckle-canvas-wrap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #speckle-hosted-fallback {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+    }
+
+    #speckle-hosted-fallback[hidden] {
+      display: none;
+    }
+
+    #speckle-hosted-fallback iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .viewer-tools,
+    .selection-drawer {
+      position: absolute;
+      right: 12px;
+      z-index: 6;
+      width: min(340px, calc(100% - 24px));
+      color: var(--text);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(8px);
+    }
+
+    .viewer-tools {
+      top: 16px;
+      padding: 9px;
+    }
+
+    .viewer-tool-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 7px;
+    }
+
+    .viewer-tool-controls label {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .viewer-tool-controls select,
+    .viewer-tool-controls button {
+      width: 100%;
+      min-width: 0;
+      height: 32px;
+      padding: 5px 7px;
+      font-size: 10px;
+    }
+
+    #resetVisualStateBtn {
+      grid-column: 1 / -1;
+    }
+
+    .visual-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 8px;
+      max-height: 82px;
+      margin-top: 7px;
+      overflow: auto;
+    }
+
+    .visual-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 9px;
+      line-height: 1.2;
+    }
+
+    .visual-legend-swatch {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+    }
+
+    .selection-drawer {
+      top: 190px;
+      max-height: min(38vh, 360px);
+      overflow: auto;
+      padding: 0 9px 9px;
+    }
+
+    .selection-drawer[hidden] {
+      display: none;
+    }
+
+    .selection-drawer summary {
+      position: sticky;
+      top: 0;
+      padding: 9px 0;
+      background: rgba(15, 23, 42, 0.98);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      list-style-position: inside;
+    }
+
+    .selection-drawer .kv-list {
+      margin: 0;
+      font-size: 10px;
+    }
+
+    .selection-drawer .kv-list dt {
+      color: var(--muted);
+    }
+
+    .viewer-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .overlay-card {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .selection-area-window {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      z-index: 5;
+      display: grid;
+      gap: 4px;
+      min-width: 190px;
+      padding: 12px 16px;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #0284c7;
+      border-radius: 9px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+      pointer-events: none;
+    }
+
+    .selection-area-window span {
+      color: #475569;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .selection-area-window strong {
+      font-size: 22px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .selection-area-window small {
+      color: #64748b;
+      font-size: 11px;
+    }
+
+    .tooltip-3d {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 6px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-line;
+      max-width: 280px;
+      max-height: min(45vh, 360px);
+      overflow: auto;
+      z-index: 10;
+      display: none;
+    }
+
+    .visual-color-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 180px;
+      margin: 1px 2px 1px 0;
+      padding: 3px 6px;
+      overflow: hidden;
+      border: 1px solid var(--metric-color);
+      border-radius: 10px;
+      color: var(--metric-color);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .selection-summary {
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .kv-list {
+      font-size: 12px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 10px;
+    }
+
+    .kv-list dt {
+      color: var(--muted);
+    }
+
+    .kv-list dd {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .area-analysis-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
+      gap: 10px;
+    }
+
+    .area-analysis-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .area-analysis-summary,
+    .area-analysis-note {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .area-treemap {
+      position: relative;
+      width: 100%;
+      height: clamp(360px, 45vh, 560px);
+      min-height: 360px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #070b14;
+    }
+
+    .area-treemap-empty {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      min-height: 360px;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .area-treemap-tile {
+      position: absolute;
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      overflow: hidden;
+      padding: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 4px;
+      color: #fff;
+      text-align: left;
+      transition: filter 0.15s ease;
+    }
+
+    .area-treemap-tile:hover {
+      filter: brightness(1.25);
+      z-index: 2;
+    }
+
+    .area-treemap-tile[aria-pressed="true"] {
+      outline: 2px solid #fff;
+      outline-offset: -3px;
+      z-index: 3;
+    }
+
+    .area-treemap-label,
+    .area-treemap-value {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .area-treemap-label {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .area-treemap-value {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .hygiene-table td:first-child .risk-badge,
+    .hygiene-table td:first-child .frequency-badge,
+    .hygiene-table td:first-child .assignment-badge {
+      display: block;
+      width: max-content;
+      max-width: 100%;
+      margin: 0 0 3px;
+    }
+
+    .room-category-list {
+      display: flex;
+      max-height: clamp(360px, 45vh, 560px);
+      flex-direction: column;
+      gap: 5px;
+      overflow: auto;
+    }
+
+    .room-category-choice {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 10px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      text-align: left;
+    }
+
+    .room-category-choice[aria-pressed="true"] {
+      background: #0c4a6e;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+
+    .room-category-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+
+    .room-category-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .room-category-stat {
+      color: var(--muted);
+      font-size: 11px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1100px) {
+      .area-analysis-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .room-category-list {
+        max-height: 280px;
+      }
+    }
+
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+
+    tr.selected-row {
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
+
+    .log-box {
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      max-height: 130px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    body {
+      height: 100vh;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    header {
+      position: fixed;
+      z-index: 20;
+      top: 10px;
+      left: 10px;
+      width: min(48vw, 560px);
+      padding: 7px 10px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      background: rgba(17, 24, 39, 0.88);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand-logo {
+      width: 82px;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+    }
+
+    .brand p,
+    header .tabs {
+      display: none;
+    }
+
+    .workspace {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+
+    .sidebar {
+      display: none;
+    }
+
+    .main-area {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    #tab-viewer {
+      display: flex !important;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      padding: 0;
+    }
+
+    #tab-csv {
+      display: none !important;
+    }
+
+    #tab-dashboard {
+      display: grid !important;
+      grid-template-rows: minmax(78px, 12fr) minmax(180px, 28fr) minmax(0, 60fr);
+      gap: 8px;
+      min-width: 0;
+      min-height: 0;
+      height: 100vh;
+      padding: 10px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .viewer-shell {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+
+    .inspector-grid {
+      display: none !important;
+    }
+
+    #speckle-canvas-wrap,
+    #speckle-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    .overlay-card {
+      position: static;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      max-width: min(75%, 420px);
+    }
+
+    .viewer-overlay {
+      top: auto;
+      right: auto;
+      bottom: 14px;
+      left: 12px;
+      justify-content: flex-start;
+    }
+
+    .hygiene-filter-strip,
+    .hygiene-overview,
+    .hygiene-data-panel {
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .hygiene-filter-strip {
+      display: grid;
+      grid-template-columns: minmax(86px, 0.9fr) minmax(112px, 1.15fr) minmax(126px, 1.25fr) minmax(130px, 1.25fr) minmax(150px, 1.55fr) auto;
+      align-items: end;
+      gap: 8px;
+      padding: 9px;
+    }
+
+    .hygiene-filter-strip label {
+      min-width: 0;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .hygiene-filter-strip select,
+    .hygiene-filter-strip input {
+      min-width: 0;
+      height: 34px;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+
+    .hygiene-filter-strip button {
+      height: 34px;
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+
+    .hygiene-overview {
+      display: grid;
+      grid-template-rows: 58px minmax(0, 1fr);
+      gap: 8px;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .hygiene-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .hygiene-kpi-card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-rows: auto 1fr;
+      align-items: center;
+      min-width: 0;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    .hygiene-kpi-card span {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hygiene-kpi-card strong {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      color: var(--text);
+      font-size: 20px;
+    }
+
+    .hygiene-kpi-card small {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hygiene-chart-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .hygiene-chart-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .hygiene-chart-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .hygiene-chart-heading h2 {
+      overflow: hidden;
+      margin: 0;
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hygiene-chart-heading > span {
+      flex: 0 0 auto;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .risk-distribution-chart {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .risk-donut {
+      width: min(100%, 112px);
+      height: 112px;
+      flex: 0 0 auto;
+    }
+
+    .risk-legend {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .risk-legend-item,
+    .frequency-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .risk-legend-button {
+      width: 100%;
+      padding: 2px 3px;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .risk-legend-button[aria-pressed="true"] {
+      border-color: var(--accent);
+      border-radius: 5px;
+      background: rgba(14, 165, 233, 0.12);
+      color: var(--text);
+    }
+
+    .risk-legend-button.is-selected {
+      outline: 1px solid currentColor;
+      outline-offset: -1px;
+    }
+
+    .risk-legend-item strong {
+      margin-left: auto;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .hygiene-swatch {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+    }
+
+    .frequency-breakdown-chart {
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .frequency-chart-row {
+      display: grid;
+      grid-template-columns: minmax(74px, 0.8fr) minmax(60px, 2fr) 46px;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .frequency-area-label,
+    .frequency-area-total {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .frequency-area-total {
+      color: var(--text);
+      text-align: right;
+    }
+
+    .frequency-stacked-bar {
+      display: flex;
+      height: 11px;
+      overflow: hidden;
+      border-radius: 6px;
+      background: var(--surface-2);
+    }
+
+    .frequency-segment {
+      display: block;
+      min-width: 2px;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .frequency-segment[aria-pressed="true"] {
+      outline: 2px solid #fff;
+      outline-offset: -2px;
+    }
+
+    .frequency-segment.is-selected {
+      box-shadow: inset 0 0 0 2px #fff;
+    }
+
+    .frequency-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      padding-top: 5px;
+      border-top: 1px solid var(--border);
+    }
+
+    .frequency-legend-item {
+      font-size: 9px;
+    }
+
+    .hygiene-data-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hygiene-table-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hygiene-table-heading h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    #hygieneRowCount {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    .hygiene-table-heading p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    #hygieneJoinStatus {
+      color: var(--muted);
+      font-size: 10px;
+      text-align: right;
+    }
+
+    .hygiene-table-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .hygiene-table {
+      width: 100%;
+      min-width: 0;
+      table-layout: fixed;
+      font-size: 10px;
+    }
+
+    .hygiene-table th {
+      z-index: 1;
+      padding: 7px 8px;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+    }
+
+    .hygiene-table th:not([data-sort-key]) {
+      cursor: default;
+    }
+
+    .hygiene-table th:nth-child(1) { width: 24%; }
+    .hygiene-table th:nth-child(2) { width: 20%; }
+    .hygiene-table th:nth-child(3) { width: 18%; }
+    .hygiene-table th:nth-child(4) { width: 21%; }
+    .hygiene-table th:nth-child(5) { width: 10%; }
+    .hygiene-table th:nth-child(6) { width: 7%; }
+
+    .hygiene-table td {
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+
+    .hygiene-table td:first-child,
+    .hygiene-table td:nth-child(3),
+    .hygiene-table td:nth-child(4) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .hygiene-table tbody tr {
+      cursor: pointer;
+    }
+
+    .hygiene-table tbody tr:hover {
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .hygiene-table tbody tr.selected-row {
+      background: rgba(56, 189, 248, 0.17);
+    }
+
+    .hygiene-room-cell strong,
+    .hygiene-room-cell small {
+      display: block;
+    }
+
+    .hygiene-room-cell small,
+    .hygiene-secondary-row td {
+      color: var(--muted);
+    }
+
+    .hygiene-room-cell small {
+      margin-top: 2px;
+      font-size: 9px;
+      white-space: normal;
+    }
+
+    .risk-badge,
+    .frequency-badge,
+    .assignment-badge {
+      display: inline-block;
+      max-width: 180px;
+      margin: 1px 2px 1px 0;
+      padding: 3px 6px;
+      overflow: hidden;
+      border: 1px solid currentColor;
+      border-radius: 10px;
+      font-size: 9px;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .risk-high { color: #fb7185; }
+    .risk-medium { color: #fbbf24; }
+    .risk-low { color: #93c5fd; }
+    .risk-neutral { color: #a1a1aa; }
+
+    .hygiene-sort-indicator {
+      color: var(--accent);
+    }
+
+    .hygiene-empty {
+      padding: 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .hygiene-join-warning {
+      display: block;
+      margin: 2px 0 4px;
+      font-size: 9px;
+    }
+
+    .hygiene-join-warning.ambiguous {
+      color: #fbbf24;
+    }
+
+    .hygiene-join-warning.unmatched {
+      color: #fb7185;
+    }
+
+    .hygiene-detail-button {
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+
+    .hygiene-secondary-row td {
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.75);
+      white-space: normal;
+    }
+
+    .hygiene-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px 12px;
+    }
+
+    .hygiene-detail-grid span {
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 1100px) {
+      #tab-dashboard {
+        grid-template-rows: auto auto minmax(0, 1fr);
+        overflow-y: auto;
+      }
+
+      .hygiene-filter-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .hygiene-overview {
+        grid-template-rows: auto minmax(0, 230px);
+      }
+
+      .hygiene-chart-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+
+      .hygiene-chart-card {
+        min-height: 160px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .main-area {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46vh 54vh;
+      }
+
+      #tab-dashboard {
+        height: 100%;
+      }
+
+      header {
+        width: min(94vw, 480px);
+      }
+
+      .hygiene-filter-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .hygiene-kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .hygiene-overview {
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      .hygiene-chart-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .hygiene-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img class="brand-logo" src="./akh-logo.png" alt="Albertinen Krankenhaus logo" />
+      <div>
+        <h1>Albertinen Krankenhaus Dashboard V7</h1>
+        <p>Model <span class="mono">cdc6ab8d3b / f678e2b160</span> • Interactive building, floor &amp; room dashboard</p>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="viewer">3D Viewport &amp; Inspector</button>
+      <button class="tab-btn" data-tab="csv">CSV Data</button>
+      <button class="tab-btn" data-tab="dashboard">Dashboard</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Speckle Model</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Building &amp; Floor Selection</span>
+          <span id="joinSummary" class="mono">0 / 0</span>
+        </div>
+        <p class="selection-hint">Building, Etage, and room selections highlight matching objects in the model.</p>
+        <div class="selection-label">Building Name</div>
+        <div id="buildingButtons" class="selection-buttons" role="group" aria-label="Select building"></div>
+        <select id="buildingSelect" class="selection-state" aria-hidden="true" tabindex="-1">
+          <option value="">-- Choose Building --</option>
+        </select>
+        <div class="selection-label">Etage</div>
+        <div id="buildingFloorButtons" class="selection-buttons" role="group" aria-label="Select Etage"></div>
+        <select id="buildingFloorSelect" class="selection-state" aria-hidden="true" tabindex="-1" disabled>
+          <option value="">-- Choose Floor --</option>
+        </select>
+        <label>
+          <span class="selection-label">Room</span>
+          <select id="buildingRoomSelect" disabled><option value="">Choose building and floor first</option></select>
+        </label>
+        <div id="selectedRoomCard" class="kv-list">
+          <dt>Status</dt><dd>No room selected</dd>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Activity Log</div>
+        <div id="activityLog" class="log-box"></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <!-- TAB 1: 3D VIEWPORT & INSPECTOR -->
+      <section id="tab-viewer" class="tab-view active">
+        <div class="viewer-shell">
+          <div id="speckle-canvas-wrap"></div>
+          <div id="speckle-hosted-fallback" hidden>
+            <iframe title="Speckle hosted model viewer" allowfullscreen></iframe>
+          </div>
+          <section class="viewer-tools" aria-label="Model display controls">
+            <div class="viewer-tool-controls">
+              <label>Color By
+                <select id="colorByMode">
+                  <option value="risk">Hygiene Risk Category</option>
+                  <option value="frequency">Cleaning Frequency</option>
+                  <option value="department">Fachbereich</option>
+                  <option value="costCenter">Kostenstelle / KST-Bez.</option>
+                  <option value="area">Fläche (m²)</option>
+                  <option value="costDensity" disabled>Cost Density (€/m²)</option>
+                </select>
+              </label>
+              <label>Unselected Objects
+                <select id="ghostMode">
+                  <option value="ghost">Ghost context</option>
+                  <option value="hide">Hide unselected</option>
+                </select>
+              </label>
+              <button id="resetVisualStateBtn" type="button">Reset Selection / Filters</button>
+            </div>
+            <div id="visualLegend" class="visual-legend" aria-live="polite"></div>
+          </section>
+          <details id="selectionDrawer" class="selection-drawer" hidden>
+            <summary id="selectionDrawerSummary">Active selection</summary>
+            <dl id="selectionDrawerDetails" class="kv-list"></dl>
+          </details>
+          <div id="tooltip3d" class="tooltip-3d"></div>
+
+          <div class="viewer-overlay">
+            <div class="overlay-card">
+              <span class="status-pill"><span id="modeDot" class="dot"></span><span id="modeLabel">Loading model</span></span>
+              <span id="activeViewCaption">Loading Speckle model...</span>
+            </div>
+          </div>
+          <div class="selection-area-window" aria-live="polite">
+            <span>Selected total area (Speckle)</span>
+            <strong id="viewerSelectionArea">—</strong>
+            <small id="viewerSelectionAreaHint">Area values come from Speckle room properties.</small>
+          </div>
+        </div>
+
+        <div class="inspector-grid">
+          <div class="panel">
+            <div class="panel-title">Linked CSV Room Details</div>
+            <dl id="csvDetailList" class="kv-list"></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CSV DATA -->
+      <section id="tab-csv" class="tab-view">
+        <div class="panel">
+          <div class="panel-title">Hospital Rooms CSV Loader</div>
+          <div class="btn-row">
+            <input id="csvFileInput" type="file" accept=".csv,text/csv" style="max-width:280px;" />
+            <button id="loadSampleCsvBtn" type="button">Load Sample CSV</button>
+            <button id="loadLayoutLogbookBtn" type="button">Load 2026 Logbook</button>
+            <label style="flex-direction:row;align-items:center;gap:6px;margin-left:auto;">
+              <span>Room Number Column:</span>
+              <select id="roomNumberColSelect" style="width:auto;min-width:150px;"></select>
+            </label>
+          </div>
+          <label>
+            Raw CSV Content (Edit or Paste)
+            <textarea id="csvRawText" style="min-height:130px;"></textarea>
+          </label>
+          <p id="csvLoadStatus" role="status" style="margin:0;color:var(--muted);"></p>
+          <div class="btn-row">
+            <button id="applyCsvBtn" class="primary" type="button">Parse &amp; Link Rooms</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead id="csvPreviewHead"></thead>
+            <tbody id="csvPreviewBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-view">
+        <div class="hygiene-filter-strip">
+          <label>Gebäude<select id="filterBuilding"><option value="">All buildings</option></select></label>
+          <label>Etage<select id="filterFloor"><option value="">All floors</option></select></label>
+          <label>Kategorie<select id="filterHygieneCategory"><option value="">All categories</option></select></label>
+          <label>Fachbereich / KST<select id="filterDept"><option value="">All departments / KST</option></select></label>
+          <label class="hygiene-search">Room Search<input id="filterSearch" type="text" placeholder="Room number, designation, user…" /></label>
+          <button id="clearFiltersBtn" type="button">Clear</button>
+        </div>
+        <select id="filterStatus" hidden></select>
+
+        <section class="hygiene-overview" aria-label="Hygiene overview and analytics">
+          <div class="hygiene-kpi-row">
+            <article class="hygiene-kpi-card">
+              <span>Overall Hygiene Score</span>
+              <strong id="hygieneScore">—</strong>
+              <small id="hygieneScoreHint">No inspection results provided</small>
+            </article>
+            <article class="hygiene-kpi-card">
+              <span>Compliant Zones</span>
+              <strong id="compliantZones">—</strong>
+              <small>No compliance status in source data</small>
+            </article>
+            <article class="hygiene-kpi-card">
+              <span>High-Risk Zones</span>
+              <strong id="highRiskZones">—</strong>
+              <small>Provisional classification</small>
+            </article>
+            <article class="hygiene-kpi-card">
+              <span>Pending Cleaning Tasks</span>
+              <strong id="pendingCleaningTasks">—</strong>
+              <small>No task feed provided</small>
+            </article>
+          </div>
+          <div class="hygiene-chart-grid">
+            <section class="hygiene-chart-card">
+              <div class="hygiene-chart-heading">
+                <h2>Risk Distribution</h2>
+                <span id="riskChartSummary">Waiting for hygiene data</span>
+              </div>
+              <div id="riskDistributionChart" class="risk-distribution-chart"></div>
+            </section>
+            <section class="hygiene-chart-card">
+              <div class="hygiene-chart-heading">
+                <h2>Recommended Cleaning Frequency by Area Type</h2>
+                <span id="frequencyChartSummary">Provisional mapping</span>
+              </div>
+              <div id="frequencyBreakdownChart" class="frequency-breakdown-chart"></div>
+              <div id="frequencyLegend" class="frequency-legend"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="hygiene-data-panel" aria-label="Synchronized hygiene data table">
+          <div class="hygiene-table-heading">
+            <div>
+              <h2>Room Records <span id="hygieneRowCount">0</span></h2>
+              <p id="hygieneDataNote">Risk and routine frequency are provisional mappings from the supplied hygiene matrix.</p>
+            </div>
+            <span id="hygieneJoinStatus" role="status"></span>
+          </div>
+          <div class="hygiene-table-scroll">
+            <table class="hygiene-table">
+              <thead id="hygieneTableHead"></thead>
+              <tbody id="hygieneTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import {
+      Viewer,
+      DefaultViewerParams,
+      CameraController,
+      SpeckleLoader,
+      UrlHelper,
+      ViewerEvent,
+      InputEvent,
+      SelectionExtension,
+      FilteringExtension
+    } from "@speckle/viewer";
+    import { loadBundleVersion } from "./bridge/bundleLoader.js";
+    import { ViewerVisualStateController } from "./src/viewer/visualStateController.js";
+
+    const SPECKLE_SERVER_URL = "https://app.speckle.systems";
+    const SPECKLE_PROJECT_ID = "cdc6ab8d3b";
+    const SPECKLE_MODEL_ID = "f678e2b160";
+    const SPECKLE_MODEL_URL = `${SPECKLE_SERVER_URL}/projects/${SPECKLE_PROJECT_ID}/models/${SPECKLE_MODEL_ID}`;
+
+    const DEFAULT_CSV = `room_number,room_name,department,floor,area_sqm,hvac_zone,occupancy_status,equipment_notes
+101,Main Emergency Triage,Emergency,Level 1,42.5,Zone-A1,Active,Triage vitals stations & ECG
+102,Resuscitation Bay 1,Emergency,Level 1,58.0,Zone-A1,Occupied,Defibrillator; ventilator; trauma boom
+104,Diagnostic Imaging CT-1,Radiology,Level 1,64.2,Zone-B2,Active,128-slice CT scanner & lead shielding
+108,Outpatient Consult A,Outpatient,Level 1,28.4,Zone-A2,Available,Exam bed; wall diagnostic set
+201,Surgical Suite 1,Surgery,Level 2,72.0,Zone-C1,Active,Laminar airflow; anesthesia & surgical lights
+202,Surgical Suite 2,Surgery,Level 2,71.5,Zone-C1,Available,Hybrid OR prep & C-arm power
+205,Post-Anesthesia Recovery,Surgery,Level 2,85.0,Zone-C2,Active,6 recovery bays with central telemetry
+210,Inpatient Ward Room 210,Inpatient Care,Level 2,34.0,Zone-D1,Occupied,Electric ICU/med-surg bed; nurse call`;
+
+    const state = {
+      csvHeaders: [],
+      csvRows: [],
+      roomCol: "room_number",
+      csvColumns: {},
+      roomMap: new Map(),
+      rowIndexesByIdentity: new Map(),
+      selectedRoom: null,
+      selectedRecord: null,
+      selectedModelObjectIds: new Set(),
+      selectedRoomCategory: null,
+      chartFilter: null,
+      colorByMode: "risk",
+      ghostMode: "ghost",
+      buildingChoices: new Map(),
+      speckleViewer: null,
+      speckleModelActive: false,
+      speckleHostedFallbackActive: false,
+      visualStateController: null,
+      allModelObjectIds: new Set(),
+      activeModelObjectIds: new Set(),
+      visualMetricByRow: new Map(),
+      modelRoomNumbers: new Set(),
+      modelNodeIdsByRoom: new Map(),
+      modelNodeIdsByRecord: new Map(),
+      modelNodeIdsByIdentity: new Map(),
+      modelAreaByRoom: new Map(),
+      selectionExtension: null,
+      filteringExtension: null,
+      cameraController: null,
+      expandedRows: new Set(),
+      tableSort: { column: "room", direction: "asc" },
+      hoverFrame: 0,
+      hoverEvent: null
+    };
+
+    const dom = {
+      modeDot: document.getElementById("modeDot"),
+      modeLabel: document.getElementById("modeLabel"),
+      activityLog: document.getElementById("activityLog"),
+      speckleCanvasWrap: document.getElementById("speckle-canvas-wrap"),
+      colorByMode: document.getElementById("colorByMode"),
+      ghostMode: document.getElementById("ghostMode"),
+      resetVisualStateBtn: document.getElementById("resetVisualStateBtn"),
+      visualLegend: document.getElementById("visualLegend"),
+      selectionDrawer: document.getElementById("selectionDrawer"),
+      selectionDrawerSummary: document.getElementById("selectionDrawerSummary"),
+      selectionDrawerDetails: document.getElementById("selectionDrawerDetails"),
+      speckleHostedFallback: document.getElementById("speckle-hosted-fallback"),
+      speckleHostedFrame: document.querySelector("#speckle-hosted-fallback iframe"),
+      tooltip3d: document.getElementById("tooltip3d"),
+      activeViewCaption: document.getElementById("activeViewCaption"),
+      csvDetailList: document.getElementById("csvDetailList"),
+      buildingButtons: document.getElementById("buildingButtons"),
+      buildingFloorButtons: document.getElementById("buildingFloorButtons"),
+      buildingSelect: document.getElementById("buildingSelect"),
+      buildingFloorSelect: document.getElementById("buildingFloorSelect"),
+      buildingRoomSelect: document.getElementById("buildingRoomSelect"),
+      selectedRoomCard: document.getElementById("selectedRoomCard"),
+      joinSummary: document.getElementById("joinSummary"),
+      csvFileInput: document.getElementById("csvFileInput"),
+      csvLoadStatus: document.getElementById("csvLoadStatus"),
+      loadSampleCsvBtn: document.getElementById("loadSampleCsvBtn"),
+      loadLayoutLogbookBtn: document.getElementById("loadLayoutLogbookBtn"),
+      roomNumberColSelect: document.getElementById("roomNumberColSelect"),
+      csvRawText: document.getElementById("csvRawText"),
+      applyCsvBtn: document.getElementById("applyCsvBtn"),
+      csvPreviewHead: document.getElementById("csvPreviewHead"),
+      csvPreviewBody: document.getElementById("csvPreviewBody"),
+      kpiTotalRooms: document.getElementById("kpiTotalRooms"),
+      kpiMatchedRooms: document.getElementById("kpiMatchedRooms"),
+      kpiTotalArea: document.getElementById("kpiTotalArea"),
+      viewerSelectionArea: document.getElementById("viewerSelectionArea"),
+      viewerSelectionAreaHint: document.getElementById("viewerSelectionAreaHint"),
+      kpiStationCount: document.getElementById("kpiStationCount"),
+      selectionSummary: document.getElementById("selectionSummary"),
+      areaChartSummary: document.getElementById("areaChartSummary"),
+      clearRoomCategoryBtn: document.getElementById("clearRoomCategoryBtn"),
+      roomAreaTreemap: document.getElementById("roomAreaTreemap"),
+      roomCategoryList: document.getElementById("roomCategoryList"),
+      roomCategorySearch: document.getElementById("roomCategorySearch"),
+      filterBuilding: document.getElementById("filterBuilding"),
+      filterDept: document.getElementById("filterDept"),
+      filterFloor: document.getElementById("filterFloor"),
+      filterHygieneCategory: document.getElementById("filterHygieneCategory"),
+      filterStatus: document.getElementById("filterStatus"),
+      filterSearch: document.getElementById("filterSearch"),
+      clearFiltersBtn: document.getElementById("clearFiltersBtn"),
+      dashTableHead: document.getElementById("dashTableHead"),
+      dashTableBody: document.getElementById("dashTableBody"),
+      hygieneScore: document.getElementById("hygieneScore"),
+      compliantZones: document.getElementById("compliantZones"),
+      highRiskZones: document.getElementById("highRiskZones"),
+      pendingCleaningTasks: document.getElementById("pendingCleaningTasks"),
+      riskChartSummary: document.getElementById("riskChartSummary"),
+      riskDistributionChart: document.getElementById("riskDistributionChart"),
+      frequencyChartSummary: document.getElementById("frequencyChartSummary"),
+      frequencyBreakdownChart: document.getElementById("frequencyBreakdownChart"),
+      frequencyLegend: document.getElementById("frequencyLegend"),
+      hygieneRowCount: document.getElementById("hygieneRowCount"),
+      hygieneJoinStatus: document.getElementById("hygieneJoinStatus"),
+      hygieneTableHead: document.getElementById("hygieneTableHead"),
+      hygieneTableBody: document.getElementById("hygieneTableBody")
+    };
+
+    function log(msg) {
+      const time = new Date().toLocaleTimeString([], { hour12: false });
+      const line = document.createElement("div");
+      line.textContent = `[${time}] ${msg}`;
+      dom.activityLog.appendChild(line);
+      dom.activityLog.scrollTop = dom.activityLog.scrollHeight;
+    }
+
+    function setStatus(type, label) {
+      dom.modeDot.className = `dot ${type}`;
+      dom.modeLabel.textContent = label;
+    }
+
+    function describeSpeckleViewerError(error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/\b404\b/.test(message)) {
+        return "Model data returned 404. Confirm the Speckle model is accessible.";
+      }
+      return message;
+    }
+
+    function normalizeRoom(val) {
+      return String(val ?? "").trim().toLowerCase();
+    }
+
+    function normalizeColumnName(value) {
+      return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function decodeCsvBytes(buffer) {
+      const bytes = new Uint8Array(buffer);
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        const dosGerman = {
+          0x81: "ü",
+          0x82: "é",
+          0x84: "ä",
+          0x8e: "Ä",
+          0x94: "ö",
+          0x99: "Ö",
+          0x9a: "Ü",
+          0xe1: "ß",
+          0xfd: "²"
+        };
+        const windows1252 = new TextDecoder("windows-1252");
+        return Array.from(bytes, (byte) =>
+          dosGerman[byte] || windows1252.decode(Uint8Array.of(byte))
+        ).join("");
+      }
+    }
+
+    function getCsvColumn(kind, headers = state.csvHeaders) {
+      const aliases = {
+        room: ["room_number", "room number", "roomnumber", "room no", "raumnummer", "raum nr"],
+        roomName: ["room_name", "room name", "name", "raumbezeichnung"],
+        building: ["building_name", "building name", "gebäudename"],
+        buildingCode: ["building_code", "building code", "gebäude", "gebäudekürzel"],
+        department: ["department", "fachbereich", "bereich"],
+        floor: ["floor", "etage"],
+        floorPlan: ["haus / etage / grundriss", "haus/etage/grundriss", "grundriss", "floor plan"],
+        area: ["area_sqm", "area", "floor area", "fläche (m²)", "fläche", "flaeche", "akh m²"],
+        status: ["occupancy_status", "status", "belegungsstatus"],
+        kst: ["kst", "kst-akt", "kostenstelle", "kostenstellen"],
+        kstNew2: ["neu2", "kst neu2", "kostenstelle neu2"],
+        kstDescription: ["kst-bez.", "kst-bez", "kst bez", "kostenstellenbezeichnung"],
+        kstDescriptionNew: ["kst-bez. neu", "kst-bez neu", "kst bez neu"],
+        kstDescriptionNew2: ["kst-bez. neu2", "kst-bez neu2", "kst bez neu2"],
+        cost: ["cost", "cost eur", "cost €", "kosten", "kosten eur", "kosten €", "annual cost", "kostenbetrag"],
+        costDensity: ["cost density", "cost per sqm", "cost/m²", "cost per m²", "kosten/m²", "kosten pro m²", "kosten je m²", "€/m²"],
+        user: ["nutzer", "user"],
+        society: ["gesellschaft", "society"],
+        userOffices: ["nutzer büroräume", "nutzer bueroraeume"],
+        itWlan: ["it / wlan", "it/wlan", "it wlan"],
+        renovated: ["renoviert", "renovation date"],
+        hygieneCategory: ["kategorie", "hygiene category"],
+        roomType: ["raumart", "room type"],
+        cleaningAssignment: ["pauschalen-zuordnung", "pauschalen zuordnung", "cleaning assignment"]
+      };
+      const names = aliases[kind] || [];
+      return headers.find((header) =>
+        names.some((name) => normalizeColumnName(name) === normalizeColumnName(header))
+      ) || "";
+    }
+
+    function getCsvColumns(headers = state.csvHeaders) {
+      return {
+        room: getCsvColumn("room", headers),
+        roomName: getCsvColumn("roomName", headers),
+        building: getCsvColumn("building", headers) || getCsvColumn("buildingCode", headers),
+        buildingCode: getCsvColumn("buildingCode", headers),
+        department: getCsvColumn("department", headers),
+        kst: getCsvColumn("kst", headers),
+        kstNew2: getCsvColumn("kstNew2", headers),
+        kstDescription: getCsvColumn("kstDescription", headers),
+        kstDescriptionNew: getCsvColumn("kstDescriptionNew", headers),
+        kstDescriptionNew2: getCsvColumn("kstDescriptionNew2", headers),
+        cost: getCsvColumn("cost", headers),
+        costDensity: getCsvColumn("costDensity", headers),
+        floor: getCsvColumn("floor", headers),
+        floorPlan: getCsvColumn("floorPlan", headers),
+        area: getCsvColumn("area", headers),
+        status: getCsvColumn("status", headers),
+        user: getCsvColumn("user", headers),
+        society: getCsvColumn("society", headers),
+        userOffices: getCsvColumn("userOffices", headers),
+        itWlan: getCsvColumn("itWlan", headers),
+        renovated: getCsvColumn("renovated", headers),
+        hygieneCategory: getCsvColumn("hygieneCategory", headers),
+        roomType: getCsvColumn("roomType", headers),
+        cleaningAssignment: getCsvColumn("cleaningAssignment", headers)
+      };
+    }
+
+    function getJoinKey(row, columns, includeFloor = true) {
+      const building = normalizeText(columns.buildingCode
+        ? cleanValue(row[columns.buildingCode])
+        : columns.building ? cleanValue(row[columns.building]) : "");
+      const floorColumn = columns.floorPlan || columns.floor;
+      const floor = includeFloor && floorColumn ? normalizeText(cleanValue(row[floorColumn])) : "";
+      const room = normalizeRoom(cleanValue(columns.room ? row[columns.room] : ""));
+      return building && room ? JSON.stringify([building, floor, room]) : "";
+    }
+
+    const HYGIENE_RISK_COLORS = {
+      high: "#fb7185",
+      medium: "#fbbf24",
+      low: "#93c5fd",
+      neutral: "#9ca3af"
+    };
+
+    const FREQUENCY_GROUPS = [
+      { key: "multiple-daily", label: "Daily >1×", color: "#fb7185" },
+      { key: "daily", label: "Daily 7×/week", color: "#f97316" },
+      { key: "daily-5-7", label: "Daily 5–7×/week", color: "#fbbf24" },
+      { key: "3-5-week", label: "3–5×/week", color: "#2dd4bf" },
+      { key: "2-3-week", label: "2–3×/week", color: "#60a5fa" },
+      { key: "weekly-monthly", label: "Weekly / monthly", color: "#a1a1aa" },
+      { key: "unassigned", label: "No cleaning assigned", color: "#6b7280" },
+      { key: "unmapped", label: "Unmapped", color: "#475569" }
+    ];
+
+    function normalizeText(value) {
+      return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+    }
+
+    const MISSING_VALUE_KEYS = new Set([
+      "tbd", "tba", "na", "null", "undefined", "notapplicable",
+      "notavailable", "notprovided", "unknown", "unbekannt"
+    ]);
+
+    function cleanValue(value) {
+      const text = String(value ?? "").trim();
+      const key = normalizeColumnName(text);
+      return !key || MISSING_VALUE_KEYS.has(key) ? "" : text;
+    }
+
+    function parseArea(value) {
+      const number = parseNumericValue(value);
+      return Number.isFinite(number) && number >= 0 ? number : undefined;
+    }
+
+    function parseNumericValue(value) {
+      let text = cleanValue(value).replace(/[€$£\s]/g, "");
+      if (!text) return undefined;
+      if (/,(\d{1,3})$/.test(text)) {
+        text = text.replace(/\./g, "").replace(",", ".");
+      } else {
+        text = text.replace(/,/g, "");
+      }
+      const number = Number(text);
+      return Number.isFinite(number) ? number : undefined;
+    }
+
+    function formatArea(value) {
+      return Number.isFinite(value)
+        ? `${value.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m²`
+        : "—";
+    }
+
+    function formatMetricNumber(value, mode) {
+      if (!Number.isFinite(value)) return "—";
+      const number = value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+      return mode === "area" ? `${number} m²` : `${number} €/m²`;
+    }
+
+    function getHygieneMetadata(row) {
+      const read = (column) => column ? cleanValue(row?.[column]) : "";
+      const roomName = read(state.csvColumns.roomName);
+      const roomType = read(state.csvColumns.roomType);
+      const user = read(state.csvColumns.user);
+      const sourceCategory = read(state.csvColumns.hygieneCategory);
+      const text = normalizeText([roomName, roomType, user, sourceCategory].join(" "));
+      const assignment = read(state.csvColumns.cleaningAssignment);
+      const assignmentText = normalizeText(assignment);
+      const noCleaning = assignmentText.includes("keine");
+      const isPauschale = assignmentText.includes("pauschale");
+      let areaType = "Unmapped – review required";
+      let riskKey = "unmapped";
+      let riskLabel = "Unclassified";
+      let frequencyKey = "unmapped";
+      let frequencyLabel = "Not mapped";
+
+      if (/(sanitaer|sanitar|toilet|wc\b|dusche|patientenbad|washroom|bath(room)?)/.test(text)) {
+        areaType = "Sanitärflächen";
+        riskKey = "high";
+        riskLabel = "High (B/C)";
+        frequencyKey = "multiple-daily";
+        frequencyLabel = "Daily, often >1×";
+      } else if (/(isolation|isozimmer)/.test(text)) {
+        areaType = "NF 6 – Isolation";
+        riskKey = "high";
+        riskLabel = "High (C)";
+        frequencyKey = "daily";
+        frequencyLabel = "Daily + terminal after discharge";
+      } else if (/(intensiv|icu)/.test(text)) {
+        areaType = "NF 6 – ICU";
+        riskKey = "high";
+        riskLabel = "High (C)";
+        frequencyKey = "daily";
+        frequencyLabel = "Daily + frequent touch points";
+      } else if (/(^|[^a-z])op($|[^a-z])|operationssaal|operationsraum|op-bereich/.test(text)) {
+        areaType = "NF 6 – OP";
+        riskKey = "high";
+        riskLabel = "Critical (C)";
+        frequencyKey = "daily";
+        frequencyLabel = "Between procedures + daily terminal";
+      } else if (/(notaufnahme|notfall|emergency)/.test(text)) {
+        areaType = "NF 6 – Emergency";
+        riskKey = "high";
+        riskLabel = "High (C)";
+        frequencyKey = "daily";
+        frequencyLabel = "Daily + between patients as required";
+      } else if (/(labor|laboratory)/.test(text)) {
+        areaType = "NF 6 – Laboratories";
+        riskKey = "high";
+        riskLabel = "High (C)";
+        frequencyKey = "daily";
+        frequencyLabel = "Daily + process-specific";
+      } else if (/(verkehrsflaeche|flur|gang|korridor|treppenhaus|treppenraum)/.test(text)) {
+        areaType = "Verkehrsflächen (VF)";
+        riskKey = "medium";
+        riskLabel = "Medium (B)";
+        frequencyKey = "daily-5-7";
+        frequencyLabel = "Daily 5–7×/week";
+      } else if (/(aufenthalt|wartebereich|warteraum|lounge)/.test(text)) {
+        areaType = "NF 1 – Aufenthalt";
+        riskKey = "medium";
+        riskLabel = "Low / Medium (A/B)";
+        frequencyKey = "3-5-week";
+        frequencyLabel = "3–5×/week";
+      } else if (/(buero|office|sekretariat)/.test(text)) {
+        areaType = "NF 2 – Büroarbeit";
+        riskKey = "low";
+        riskLabel = "Low (A)";
+        frequencyKey = "2-3-week";
+        frequencyLabel = "2–3×/week";
+      } else if (/(technik|infrastruktur|technikflaeche|(^|[^a-z])tf($|[^a-z]))/.test(text)) {
+        areaType = "Technikflächen (TF)";
+        riskKey = "low";
+        riskLabel = "Low (A)";
+        frequencyKey = "weekly-monthly";
+        frequencyLabel = "Weekly to monthly";
+      } else if (/(lager|storage)/.test(text)) {
+        areaType = "Lagerflächen";
+        riskKey = "low";
+        riskLabel = "Low (A)";
+        frequencyKey = "weekly-monthly";
+        frequencyLabel = "Weekly or as required";
+      } else if (/(nf\s*6|patient|pflege|behandlung|klinik)/.test(text)) {
+        areaType = "NF 6 – Heilen und Pflegen";
+        riskKey = "medium";
+        riskLabel = "Medium (B)";
+        frequencyKey = "daily";
+        frequencyLabel = "Daily 7×/week";
+      } else if (/(nf\s*7|sonstige)/.test(text)) {
+        areaType = "NF 7 – Sonstige Nutzungen";
+        riskKey = "medium";
+        riskLabel = "Medium (B)";
+        frequencyKey = "daily-5-7";
+        frequencyLabel = "Daily 5–7×/week";
+      }
+
+      if (areaType === "Unmapped – review required") {
+        if (/(^|[^a-z])op([^a-z]|$)|operationssaal|operationsraum|op-bereich/.test(text)) {
+          areaType = "NF 6 – OP";
+          riskKey = "high";
+          riskLabel = "Critical (C)";
+          frequencyKey = "daily";
+          frequencyLabel = "Between procedures + daily terminal";
+        } else if (/(technik|infrastruktur|technikflaeche|(^|[^a-z])tf([^a-z]|$))/.test(text)) {
+          areaType = "Technikflächen (TF)";
+          riskKey = "low";
+          riskLabel = "Low (A)";
+          frequencyKey = "weekly-monthly";
+          frequencyLabel = "Weekly to monthly";
+        }
+      }
+
+      if (noCleaning) {
+        frequencyKey = "unassigned";
+        frequencyLabel = "No cleaning assigned";
+      }
+
+      const area = parseArea(read(state.csvColumns.area));
+      const assignmentLabel = noCleaning
+        ? "Keine Reinigung"
+        : isPauschale
+          ? "Pauschale Reinigung"
+          : assignment || "Not listed";
+
+      return {
+        areaType,
+        riskKey,
+        riskLabel,
+        frequencyKey,
+        frequencyLabel,
+        assignmentLabel,
+        specialAssignment: noCleaning || isPauschale,
+        area
+      };
+    }
+
+    function getLogbookCategory(row) {
+      if (!state.csvColumns.hygieneCategory) return getHygieneMetadata(row).areaType;
+      return cleanValue(row[state.csvColumns.hygieneCategory]) || "Uncategorized";
+    }
+
+    function collectCsvRoomNumbers(value, matches = new Set(), visited = new WeakSet()) {
+      if (typeof value === "string" || typeof value === "number") {
+        const key = normalizeRoom(value);
+        if (/\d/.test(key) && state.roomMap.has(key)) matches.add(key);
+        return matches;
+      }
+      if (!value || typeof value !== "object" || visited.has(value)) return matches;
+      visited.add(value);
+      for (const [key, child] of Object.entries(value)) {
+        if (key !== "children" && key !== "elements") {
+          collectCsvRoomNumbers(child, matches, visited);
+        }
+      }
+      return matches;
+    }
+
+    function collectModelAreaValues(value, results = [], visited = new WeakSet()) {
+      if (!value || typeof value !== "object" || visited.has(value)) return results;
+      visited.add(value);
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "children" || key === "elements" || key === "displayValue") continue;
+        if (normalizeColumnName(key) === "area") {
+          const numericValue = typeof child === "number"
+            ? child
+            : typeof child === "string"
+              ? Number(child.replace(",", "."))
+              : NaN;
+          if (Number.isFinite(numericValue) && numericValue >= 0) results.push(numericValue);
+        }
+        if (child && typeof child === "object") collectModelAreaValues(child, results, visited);
+      }
+      return results;
+    }
+
+    function refreshSpeckleRoomIndex() {
+      const roomNumbers = new Set();
+      const allObjectIds = new Set();
+      const nodeIdsByRoom = new Map();
+      const nodeIdsByRecord = new Map();
+      const nodeIdsByIdentity = new Map();
+      const csvIdentitiesByRoom = new Map();
+      const areaCandidatesByIdentity = new Map();
+      for (const row of state.csvRows) {
+        const roomNumber = normalizeRoom(cleanValue(row[state.roomCol]));
+        if (!roomNumber) continue;
+        if (!csvIdentitiesByRoom.has(roomNumber)) csvIdentitiesByRoom.set(roomNumber, new Set());
+        csvIdentitiesByRoom.get(roomNumber).add(getRoomIdentity(row));
+      }
+      const root = state.speckleViewer?.getWorldTree()?.root;
+      if (root) {
+        const pending = [root];
+        while (pending.length) {
+          const node = pending.pop();
+          const raw = node.model?.raw;
+          const nodeRoomNumbers = collectCsvRoomNumbers(raw);
+          const modelRoom = getModelRoomData(raw);
+          const modelAreas = new Set(collectModelAreaValues(raw));
+          if (node.model?.atomic && node.model.id) allObjectIds.add(node.model.id);
+          if (modelAreas.size === 1) {
+            const area = modelAreas.values().next().value;
+            for (const roomNumber of nodeRoomNumbers) {
+              const identities = csvIdentitiesByRoom.get(roomNumber);
+              if (!identities || identities.size !== 1) continue;
+              const [identity] = identities;
+              if (!areaCandidatesByIdentity.has(identity)) areaCandidatesByIdentity.set(identity, new Set());
+              areaCandidatesByIdentity.get(identity).add(area);
+            }
+          }
+          const nodeId = node.model?.id;
+          for (const roomNumber of nodeRoomNumbers) {
+            roomNumbers.add(roomNumber);
+            if (nodeId) {
+              if (!nodeIdsByRoom.has(roomNumber)) nodeIdsByRoom.set(roomNumber, new Set());
+              nodeIdsByRoom.get(roomNumber).add(nodeId);
+            }
+          }
+          const modelRoomNumber = normalizeRoom(modelRoom.number);
+          const fallbackRoomNumber = nodeRoomNumbers.size === 1
+            ? [...nodeRoomNumbers][0]
+            : "";
+          const indexedRoomNumber = modelRoomNumber && state.roomMap.has(modelRoomNumber)
+            ? modelRoomNumber
+            : fallbackRoomNumber;
+          if (nodeId && indexedRoomNumber) {
+            const matchedRow = getCsvMatchForModelRoom(indexedRoomNumber, modelRoom).row;
+            if (matchedRow) {
+              const rowIndex = state.csvRows.indexOf(matchedRow);
+              const identity = getRoomIdentity(matchedRow);
+              if (!nodeIdsByRecord.has(rowIndex)) nodeIdsByRecord.set(rowIndex, new Set());
+              nodeIdsByRecord.get(rowIndex).add(nodeId);
+              if (!nodeIdsByIdentity.has(identity)) nodeIdsByIdentity.set(identity, new Set());
+              nodeIdsByIdentity.get(identity).add(nodeId);
+            }
+          }
+          pending.push(...(node.children || []));
+        }
+      }
+      const modelAreaByRoom = new Map();
+      for (const [identity, areas] of areaCandidatesByIdentity) {
+        if (areas.size === 1) modelAreaByRoom.set(identity, areas.values().next().value);
+      }
+      state.modelRoomNumbers = roomNumbers;
+      state.modelNodeIdsByRoom = nodeIdsByRoom;
+      state.modelNodeIdsByRecord = nodeIdsByRecord;
+      state.modelNodeIdsByIdentity = nodeIdsByIdentity;
+      state.modelAreaByRoom = modelAreaByRoom;
+      state.allModelObjectIds = allObjectIds;
+      state.speckleModelActive = Boolean(root);
+      dom.joinSummary.textContent =
+        `${nodeIdsByRecord.size.toLocaleString()} / ${state.csvRows.length.toLocaleString()}`;
+      if (state.selectedRecord) syncModelSelectionForRows([state.selectedRecord]);
+      else if (state.selectedRoom) syncModelSelectionForRows(state.roomMap.get(normalizeRoom(state.selectedRoom)) || []);
+      else syncFilteredModelSelection();
+      renderDashboard();
+      log(`Found ${roomNumbers.size} matching CSV room IDs in the Speckle model.`);
+      if (new URLSearchParams(location.search).has("debug")) {
+        const mappedObjectIds = new Set(
+          [...nodeIdsByRecord.values()].flatMap((ids) => [...ids])
+        );
+        const unmatchedCsvRooms = [...state.roomMap.keys()]
+          .filter((roomNumber) => !roomNumbers.has(roomNumber)).length;
+        const unmatchedModelObjects = [...allObjectIds]
+          .filter((id) => !mappedObjectIds.has(id)).length;
+        console.debug(
+          `[AKH dashboard] Speckle join: ${nodeIdsByRecord.size} matched CSV records, ` +
+          `${unmatchedCsvRooms} unmatched CSV rooms, ${unmatchedModelObjects} unmatched model objects.`
+        );
+      }
+    }
+
+    function getModelObjectIdsForRows(rows) {
+      const ids = new Set();
+      for (const row of rows) {
+        const rowIndex = state.csvRows.indexOf(row);
+        const exactIds = state.modelNodeIdsByRecord.get(rowIndex);
+        if (exactIds?.size) {
+          for (const id of exactIds) ids.add(id);
+          continue;
+        }
+        const identity = getRoomIdentity(row);
+        if ((state.rowIndexesByIdentity.get(identity) || []).length === 1) {
+          for (const id of state.modelNodeIdsByIdentity.get(identity) || []) ids.add(id);
+        }
+        const roomNumber = normalizeRoom(cleanValue(row[state.roomCol]));
+        if ((state.roomMap.get(roomNumber) || []).length === 1) {
+          for (const id of state.modelNodeIdsByRoom.get(roomNumber) || []) ids.add(id);
+        }
+      }
+      return [...ids];
+    }
+
+    function syncModelSelectionForRows(rows) {
+      if (!state.speckleModelActive || !state.selectionExtension) return 0;
+      const ids = getModelObjectIdsForRows(rows);
+      if (ids.length) state.selectionExtension.selectObjects(ids);
+      else state.selectionExtension.clearSelection();
+      return ids.length;
+    }
+
+    function getModelRoomAreaType(name) {
+      const text = normalizeText(name);
+      if (/(sanitaer|sanitar|toilet|wc\b|dusche|bath(room)?|washroom)/.test(text)) {
+        return "Sanitärflächen";
+      }
+      if (/(isolation|isozimmer)/.test(text)) return "NF 6 – Isolation";
+      if (/(intensiv|icu)/.test(text)) return "NF 6 – ICU";
+      if (/(^|[^a-z])op($|[^a-z])|operationssaal|operationsraum/.test(text)) return "NF 6 – OP";
+      if (/(notaufnahme|notfall|emergency)/.test(text)) return "NF 6 – Emergency";
+      if (/(labor|laboratory)/.test(text)) return "NF 6 – Laboratories";
+      return "";
+    }
+
+    function getModelRoomData(modelObject) {
+      const raw = modelObject?.raw || modelObject;
+      const parameters = raw?.properties?.Parameters || {};
+      const identity = parameters["Identity Data"] || {};
+      const dimensions = parameters.Dimensions || {};
+      const constraints = parameters.Constraints || {};
+      const area = typeof dimensions.Area === "number"
+        ? dimensions.Area
+        : typeof dimensions.Area === "string"
+          ? Number(dimensions.Area.replace(",", "."))
+          : NaN;
+      return {
+        number: String(identity.Number ?? "").trim(),
+        name: String(identity.Name ?? "").trim(),
+        level: String(constraints.Level ?? "").trim(),
+        area: Number.isFinite(area) && area >= 0 ? area : undefined
+      };
+    }
+
+    function getCsvMatchForModelRoom(roomNumber, modelRoom) {
+      const rows = state.roomMap.get(normalizeRoom(roomNumber)) || [];
+      const levelMatch = modelRoom.level.match(/(?:^|\s)([+-]?\d+)\s*$/);
+      const numberMatch = modelRoom.number.match(/^([a-z]+)(\d+)?[.\s-]/i);
+      const modelFloor = levelMatch?.[1] || numberMatch?.[2] || "";
+      const modelBuildingCode = numberMatch?.[1] || "";
+      const modelName = normalizeColumnName(modelRoom.name);
+      const modelAreaType = getModelRoomAreaType(modelRoom.name);
+      const rankedRows = rows.map((row) => {
+        let score = 0;
+        if (modelFloor && state.csvColumns.floor) {
+          const rowFloor = cleanValue(row[state.csvColumns.floor]);
+          score += rowFloor === modelFloor ? 4 : -4;
+        }
+        if (modelBuildingCode && state.csvColumns.buildingCode) {
+          const rowBuildingCode = cleanValue(row[state.csvColumns.buildingCode]);
+          if (rowBuildingCode) {
+            const normalizedRowCode = normalizeColumnName(rowBuildingCode);
+            const normalizedModelCode = normalizeColumnName(modelBuildingCode);
+            score += normalizedRowCode === normalizedModelCode ||
+              normalizedRowCode.startsWith(normalizedModelCode) ||
+              normalizedModelCode.startsWith(normalizedRowCode)
+              ? 4
+              : -4;
+          }
+        }
+        if (modelName && state.csvColumns.roomName) {
+          const rowName = normalizeColumnName(cleanValue(row[state.csvColumns.roomName]));
+          score += rowName === modelName ? 4 : -1;
+        }
+        const rowUser = state.csvColumns.user
+          ? normalizeColumnName(cleanValue(row[state.csvColumns.user]))
+          : "";
+        const rowType = state.csvColumns.roomType
+          ? normalizeColumnName(cleanValue(row[state.csvColumns.roomType]))
+          : "";
+        if (modelName && rowUser) score += rowUser === modelName ? 2 : 0;
+        if (modelName && rowType) score += rowType === modelName ? 2 : 0;
+        if (modelName && state.csvColumns.roomName && rowUser) {
+          const designation = normalizeColumnName(cleanValue(row[state.csvColumns.roomName]));
+          if (designation && rowUser.includes(modelName)) score += 1;
+        }
+        if (modelAreaType && getHygieneMetadata(row).areaType === modelAreaType) score += 3;
+        return { row, score };
+      });
+      if (!rankedRows.length) return { row: null, station: "" };
+
+      const highestScore = Math.max(...rankedRows.map(({ score }) => score));
+      const bestRows = rankedRows.filter(({ score }) => score === highestScore);
+      const identities = new Set(bestRows.map(({ row }) => getRoomIdentity(row)));
+      if (identities.size !== 1 || bestRows.length !== 1) return { row: null, station: "" };
+
+      const row = bestRows[0].row;
+      const stations = [
+        state.csvColumns.department && cleanValue(row[state.csvColumns.department]),
+        state.csvColumns.kst && cleanValue(row[state.csvColumns.kst])
+      ].filter(Boolean);
+      return {
+        row,
+        station: [...new Set(stations)].join(" / ")
+      };
+    }
+
+    function showModelTooltip(roomNumber, modelRoom, csvMatch, pointerEvent) {
+      const row = csvMatch.row;
+      const name = cleanValue(modelRoom.name) ||
+        (row && state.csvColumns.roomName ? cleanValue(row[state.csvColumns.roomName]) : "");
+      const station = csvMatch.station;
+      const building = row && state.csvColumns.building ? cleanValue(row[state.csvColumns.building]) : "";
+      const buildingCode = row && state.csvColumns.buildingCode ? cleanValue(row[state.csvColumns.buildingCode]) : "";
+      const buildingLabel = getBuildingLabel({ name: building, code: buildingCode });
+      const floor = row && state.csvColumns.floor ? cleanValue(row[state.csvColumns.floor]) : "";
+      const floorPlan = row && state.csvColumns.floorPlan ? cleanValue(row[state.csvColumns.floorPlan]) : "";
+      const society = row && state.csvColumns.society ? cleanValue(row[state.csvColumns.society]) : "";
+      const user = row && state.csvColumns.user ? cleanValue(row[state.csvColumns.user]) : "";
+      const officeUsers = row && state.csvColumns.userOffices ? cleanValue(row[state.csvColumns.userOffices]) : "";
+      const kstDescription = row
+        ? cleanValue(row[state.csvColumns.kstDescriptionNew2]) ||
+          cleanValue(row[state.csvColumns.kstDescriptionNew]) ||
+          cleanValue(row[state.csvColumns.kstDescription])
+        : "";
+      const indexedArea = row ? state.modelAreaByRoom.get(getRoomIdentity(row)) : undefined;
+      const metadata = row ? getHygieneMetadata(row) : null;
+      const area = metadata?.area ?? modelRoom.area ?? indexedArea;
+      const costDensity = row ? getCostDensityValue(row) : undefined;
+      const cost = row && state.csvColumns.cost
+        ? cleanValue(row[state.csvColumns.cost])
+        : "";
+      const lines = [
+        `Raumnummer: ${modelRoom.number || roomNumber}`,
+        name && `Raumbezeichnung: ${name}`,
+        row && `Kategorie / DIN 277: ${getLogbookCategory(row)} · ${metadata.areaType}`,
+        metadata && `Risk mapping: ${metadata.areaType} · ${metadata.riskLabel}`,
+        metadata && `Empfohlene Reinigung: ${metadata.frequencyLabel}`,
+        metadata && `Reinigungszuordnung: ${metadata.assignmentLabel}`,
+        station && `Fachbereich / Kostenstelle: ${station}`,
+        kstDescription && `KST-Bez.: ${kstDescription}`,
+        (buildingLabel || building) && `Gebäude: ${buildingLabel || building}`,
+        floor && `Etage: ${floor}`,
+        floorPlan && `Haus / Etage / Grundriss: ${floorPlan}`,
+        society && `Gesellschaft: ${society}`,
+        user && `Nutzer: ${user}`,
+        officeUsers && `Nutzer Büroräume: ${officeUsers}`,
+        area !== undefined && `Fläche: ${formatArea(area)}`,
+        cost && `Cost: ${cost}`,
+        costDensity !== undefined && `Cost density: ${costDensity.toLocaleString("de-DE", { maximumFractionDigits: 2 })} €/m²`
+      ].filter(Boolean);
+
+      dom.tooltip3d.textContent = lines.join("\n");
+      const rect = dom.tooltip3d.parentElement.getBoundingClientRect();
+      dom.tooltip3d.style.display = "block";
+      const tooltipRect = dom.tooltip3d.getBoundingClientRect();
+      const left = Math.min(
+        Math.max(8, pointerEvent.clientX - rect.left + 12),
+        Math.max(8, rect.width - tooltipRect.width - 8)
+      );
+      const top = Math.min(
+        Math.max(8, pointerEvent.clientY - rect.top + 12),
+        Math.max(8, rect.height - tooltipRect.height - 8)
+      );
+      dom.tooltip3d.style.left = `${left}px`;
+      dom.tooltip3d.style.top = `${top}px`;
+    }
+
+    function handleSpecklePointerMove(pointer) {
+      state.hoverEvent = pointer.event;
+      if (state.hoverFrame) return;
+      state.hoverFrame = requestAnimationFrame(() => {
+        state.hoverFrame = 0;
+        const pointerEvent = state.hoverEvent;
+        state.hoverEvent = null;
+        if (!pointerEvent || !state.speckleViewer) return;
+
+        const point = state.speckleViewer.getRenderer().screenToNDC(
+          pointerEvent.clientX,
+          pointerEvent.clientY
+        );
+        const result = state.speckleViewer.query({ operation: "Pick", point });
+        const picked = result?.objects?.find((candidate) =>
+          !state.allModelObjectIds.size || state.activeModelObjectIds.has(candidate.guid)
+        );
+        const nodes = picked?.guid
+          ? state.speckleViewer.getWorldTree().findId(picked.guid) || []
+          : [];
+        const modelObjects = [
+          ...nodes.map((node) => node.model?.raw),
+          picked?.object
+        ].filter(Boolean);
+        const modelObject = modelObjects.find((candidate) => {
+          const number = getModelRoomData(candidate).number;
+          return number && state.roomMap.has(normalizeRoom(number));
+        }) || modelObjects.find((candidate) => collectCsvRoomNumbers(candidate).size > 0);
+        const modelRoom = getModelRoomData(modelObject);
+        const fallbackRoomNumbers = modelObject ? collectCsvRoomNumbers(modelObject) : new Set();
+        const roomNumber = normalizeRoom(modelRoom.number)
+          || (fallbackRoomNumbers.size === 1 ? [...fallbackRoomNumbers][0] : "");
+        const csvMatch = roomNumber
+          ? getCsvMatchForModelRoom(roomNumber, modelRoom)
+          : { row: null, station: "" };
+        if (roomNumber && modelObject) showModelTooltip(roomNumber, modelRoom, csvMatch, pointerEvent);
+        else dom.tooltip3d.style.display = "none";
+      });
+    }
+
+    function handleSpeckleObjectClicked(selection) {
+      const hit = selection?.hits?.find(({ node }) =>
+        !state.allModelObjectIds.size || state.activeModelObjectIds.has(node.model?.id)
+      )?.node;
+      if (!hit) {
+        selectRoomByNumber("");
+        return;
+      }
+      for (let node = hit; node; node = node.parent) {
+        const raw = node.model?.raw;
+        const modelRoom = getModelRoomData(raw);
+        const roomNumbers = [...collectCsvRoomNumbers(raw)];
+        const roomNumber = normalizeRoom(modelRoom.number) ||
+          (roomNumbers.length === 1 ? roomNumbers[0] : "");
+        if (roomNumber) {
+          const row = getCsvMatchForModelRoom(roomNumber, modelRoom).row;
+          if (row) {
+            revealRowInTable(row);
+            const rowIndex = state.csvRows.indexOf(row);
+            selectRoomRecord(rowIndex);
+            requestAnimationFrame(() => {
+              dom.hygieneTableBody.querySelector(`[data-row-index="${rowIndex}"]`)
+                ?.scrollIntoView({ block: "center" });
+            });
+            return;
+          }
+          const matchingRows = state.roomMap.get(roomNumber) || [];
+          state.selectedRoom = roomNumber;
+          state.selectedRecord = null;
+          state.selectedModelObjectIds = new Set([hit.model?.id].filter(Boolean));
+          const detail = matchingRows.length > 1
+            ? "Several hygiene records share this model room identity."
+            : "No matching hygiene row was found.";
+          const details = `<dt>Raumnummer</dt><dd class="mono">${escapeHtml(roomNumber)}</dd><dt>CSV Match</dt><dd>${escapeHtml(detail)}</dd>`;
+          dom.selectedRoomCard.innerHTML = details;
+          dom.csvDetailList.innerHTML = details;
+          renderSelectedRoomRecords(matchingRows);
+          renderDashboard();
+          return;
+        }
+      }
+
+      state.selectedRoom = "";
+      const raw = hit?.model?.raw || {};
+      const objectName = cleanValue(raw.name || raw.Name) || "Selected Speckle object";
+      const objectId = hit.model?.id;
+      const isTogglingSelection = objectId && state.selectedModelObjectIds.has(objectId);
+      state.selectedRecord = null;
+      state.selectedRoom = "";
+      state.selectedModelObjectIds = isTogglingSelection
+        ? new Set()
+        : new Set([objectId].filter(Boolean));
+      if (isTogglingSelection) state.selectionExtension?.clearSelection();
+      const details = `<dt>Speckle Object</dt><dd>${escapeHtml(objectName)}</dd><dt>CSV Match</dt><dd>No matching room number found on this object.</dd>`;
+      dom.selectedRoomCard.innerHTML = details;
+      dom.csvDetailList.innerHTML = details;
+      renderSelectedRoomRecords([]);
+      renderDashboard();
+    }
+
+    async function trySpeckleViewerSdk() {
+      const resourceUrl = new URL(SPECKLE_MODEL_URL);
+      state.speckleModelActive = false;
+      state.visualStateController?.reset();
+      state.allModelObjectIds.clear();
+      state.activeModelObjectIds.clear();
+      state.selectedModelObjectIds.clear();
+      state.modelRoomNumbers.clear();
+      state.modelNodeIdsByRoom.clear();
+      state.modelNodeIdsByRecord.clear();
+      state.modelNodeIdsByIdentity.clear();
+      state.selectionExtension?.clearSelection();
+      state.filteringExtension?.removeUserObjectColors();
+      renderDashboard();
+      dom.speckleCanvasWrap.style.display = "block";
+      dom.speckleHostedFallback.hidden = true;
+      state.speckleHostedFallbackActive = false;
+      dom.activeViewCaption.textContent = "Loading Speckle model...";
+      setStatus("", "Loading model");
+
+      if (!state.speckleViewer) {
+        state.speckleViewer = new Viewer(dom.speckleCanvasWrap, DefaultViewerParams);
+        await state.speckleViewer.init();
+        if (!state.speckleViewer.hasExtension(CameraController)) {
+          state.speckleViewer.createExtension(CameraController);
+        }
+        if (!state.speckleViewer.hasExtension(SelectionExtension)) {
+          state.speckleViewer.createExtension(SelectionExtension);
+        }
+        if (!state.speckleViewer.hasExtension(FilteringExtension)) {
+          state.speckleViewer.createExtension(FilteringExtension);
+        }
+        state.cameraController = state.speckleViewer.getExtension(CameraController);
+        state.selectionExtension = state.speckleViewer.getExtension(SelectionExtension);
+        state.filteringExtension = state.speckleViewer.getExtension(FilteringExtension);
+        state.visualStateController = new ViewerVisualStateController({
+          viewer: state.speckleViewer,
+          filteringExtension: state.filteringExtension,
+          selectionExtension: state.selectionExtension
+        });
+        state.speckleViewer.on(ViewerEvent.ObjectClicked, handleSpeckleObjectClicked);
+        state.speckleViewer.getRenderer().input.on(InputEvent.PointerMove, handleSpecklePointerMove);
+        dom.speckleCanvasWrap.addEventListener("pointerleave", () => {
+          state.hoverEvent = null;
+          dom.tooltip3d.style.display = "none";
+        });
+      }
+
+      const urls = await UrlHelper.getResourceUrls(resourceUrl.toString());
+      if (!urls.length) throw new Error("Speckle model URL did not resolve to a viewer resource.");
+      for (const resUrl of urls) {
+        const resource = new URL(resUrl);
+        const referencedObject = decodeURIComponent(resource.pathname.split("/").filter(Boolean).pop() || "");
+        const bundlePrefix = `bundle.${SPECKLE_PROJECT_ID}.${SPECKLE_MODEL_ID}.`;
+        if (referencedObject.startsWith("bundle.")) {
+          if (!referencedObject.startsWith(bundlePrefix)) {
+            throw new Error("Could not identify the version in the Speckle bundle reference.");
+          }
+          const versionId = referencedObject.slice(bundlePrefix.length);
+          if (!versionId) throw new Error("Speckle bundle reference is missing its version ID.");
+          dom.activeViewCaption.textContent = "Reading Speckle model bundle...";
+          const loaded = await loadBundleVersion({
+            tree: state.speckleViewer.getWorldTree(),
+            ref: {
+              serverUrl: resourceUrl.origin,
+              projectId: SPECKLE_PROJECT_ID,
+              modelId: SPECKLE_MODEL_ID,
+              versionId
+            },
+            projection: { properties: true }
+          });
+          await state.speckleViewer.loadObject(loaded.loader, true);
+          log(`Loaded bundle with ${loaded.bundle.objectAppIds.size} model objects.`);
+          if (loaded.report.skipped.size) {
+            log(`Some bundle geometry was not displayed: ${[...loaded.report.skipped.keys()].join(", ")}.`);
+          }
+        } else {
+          const loader = new SpeckleLoader(
+            state.speckleViewer.getWorldTree(),
+            resUrl
+          );
+          await state.speckleViewer.loadObject(loader, true);
+        }
+      }
+
+      refreshSpeckleRoomIndex();
+      dom.activeViewCaption.textContent = `Speckle Model (${SPECKLE_MODEL_ID})`;
+      setStatus("ok", "WebGL Active");
+      log("Loaded model into @speckle/viewer.");
+      return true;
+    }
+
+    async function loadSpeckleModel() {
+      try {
+        await trySpeckleViewerSdk();
+      } catch (error) {
+        const message = describeSpeckleViewerError(error);
+        state.speckleModelActive = false;
+        state.visualStateController?.reset();
+        state.allModelObjectIds.clear();
+        state.activeModelObjectIds.clear();
+        state.selectedModelObjectIds.clear();
+        state.modelRoomNumbers.clear();
+        state.modelNodeIdsByRoom.clear();
+        state.modelNodeIdsByRecord.clear();
+        state.modelNodeIdsByIdentity.clear();
+        state.selectionExtension?.clearSelection();
+        state.filteringExtension?.removeUserObjectColors();
+        state.speckleHostedFallbackActive = true;
+        dom.speckleCanvasWrap.style.display = "none";
+        dom.speckleHostedFallback.hidden = false;
+        if (!dom.speckleHostedFrame.src) {
+          dom.speckleHostedFrame.src = SPECKLE_MODEL_URL;
+        }
+        dom.activeViewCaption.textContent = "Hosted Speckle viewer (room linking unavailable)";
+        dom.activeViewCaption.title = message;
+        setStatus("", "Hosted viewer fallback");
+        log(`Speckle model load failed: ${message}`);
+        renderDashboard();
+      }
+    }
+
+    function detectCsvDelimiter(text) {
+      const counts = new Map([[";", 0], [",", 0], ["\t", 0]]);
+      let inQuotes = false;
+      let fieldStart = true;
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"' && inQuotes && text[i + 1] === '"') {
+          i++;
+        } else if (char === '"' && (inQuotes || fieldStart)) {
+          inQuotes = !inQuotes;
+        } else if (!inQuotes && (char === "\n" || char === "\r")) {
+          break;
+        } else if (!inQuotes && counts.has(char)) {
+          counts.set(char, counts.get(char) + 1);
+          fieldStart = true;
+        } else if (!inQuotes && char.trim()) {
+          fieldStart = false;
+        }
+      }
+      return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    }
+
+    function parseCsvText(csvText) {
+      const text = String(csvText ?? "").replace(/^\uFEFF/, "");
+      if (!text.trim()) return { headers: [], rows: [] };
+
+      const delimiter = detectCsvDelimiter(text);
+      const records = [];
+      let record = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"' && inQuotes && text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else if (char === '"' && (inQuotes || field.trim() === "")) {
+          inQuotes = !inQuotes;
+        } else if (!inQuotes && char === delimiter) {
+          record.push(field.trim());
+          field = "";
+        } else if (!inQuotes && (char === "\n" || char === "\r")) {
+          record.push(field.trim());
+          if (record.some((value) => value !== "")) records.push(record);
+          record = [];
+          field = "";
+          if (char === "\r" && text[i + 1] === "\n") i++;
+        } else {
+          field += char;
+        }
+      }
+
+      if (inQuotes) throw new Error("CSV contains an unclosed quoted field.");
+      record.push(field.trim());
+      if (record.some((value) => value !== "")) records.push(record);
+      if (records.length === 0) return { headers: [], rows: [] };
+
+      const headers = records[0].map((header) => header.trim());
+      if (headers.some((header) => !header)) throw new Error("CSV headers cannot be empty.");
+      const rows = records.slice(1).map((values) => {
+        const row = Object.create(null);
+        headers.forEach((header, index) => {
+          row[header] = values[index] ?? "";
+        });
+        return row;
+      });
+
+      return { headers, rows };
+    }
+
+    function applyCsvData(rawText, preferredCol) {
+      const { headers, rows } = parseCsvText(rawText);
+      if (!headers.length) throw new Error("CSV must contain a header row.");
+      state.selectionExtension?.clearSelection();
+
+      state.csvHeaders = headers;
+      state.csvRows = rows;
+      state.csvColumns = getCsvColumns(headers);
+      updateColorByAvailability();
+
+      dom.roomNumberColSelect.innerHTML = headers
+        .map((h) => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`)
+        .join("");
+
+      const chosen =
+        preferredCol && headers.includes(preferredCol)
+          ? preferredCol
+          : getCsvColumn("room") || headers[0];
+      state.roomCol = chosen;
+      dom.roomNumberColSelect.value = chosen;
+      state.selectedRoom = "";
+      state.selectedRecord = null;
+      state.selectedModelObjectIds.clear();
+      state.selectedRoomCategory = null;
+      state.chartFilter = null;
+      state.expandedRows.clear();
+
+      state.roomMap.clear();
+      for (const r of rows) {
+        const key = normalizeRoom(cleanValue(r[chosen]));
+        if (key) {
+          if (!state.roomMap.has(key)) state.roomMap.set(key, []);
+          state.roomMap.get(key).push(r);
+        }
+      }
+      indexCsvRowsByIdentity();
+
+      renderCsvPreview();
+      populateFiltersAndSelectors();
+      renderSelectedRoomRecords([]);
+      if (state.speckleModelActive) refreshSpeckleRoomIndex();
+      else renderDashboard();
+      log(`Linked ${rows.length} CSV rows using column "${chosen}".`);
+      return rows.length;
+    }
+
+    function applyHygieneCsvData(baseText, logbookText) {
+      const base = parseCsvText(baseText);
+      const logbook = parseCsvText(logbookText);
+      if (!base.headers.length || !logbook.headers.length) {
+        throw new Error("Both hygiene and layout-logbook files must have header rows.");
+      }
+
+      const baseColumns = getCsvColumns(base.headers);
+      const logbookColumns = getCsvColumns(logbook.headers);
+      const baseRowsByKey = new Map();
+      const baseRowsByBuildingRoom = new Map();
+      for (const row of base.rows) {
+        const fullKey = getJoinKey(row, baseColumns);
+        const partialKey = getJoinKey(row, baseColumns, false);
+        if (fullKey) {
+          if (!baseRowsByKey.has(fullKey)) baseRowsByKey.set(fullKey, []);
+          baseRowsByKey.get(fullKey).push(row);
+        }
+        if (partialKey) {
+          if (!baseRowsByBuildingRoom.has(partialKey)) baseRowsByBuildingRoom.set(partialKey, []);
+          baseRowsByBuildingRoom.get(partialKey).push(row);
+        }
+      }
+
+      let matchedCount = 0;
+      let ambiguousCount = 0;
+      const mergedRows = logbook.rows.map((logRow) => {
+        const fullKey = getJoinKey(logRow, logbookColumns);
+        const partialKey = getJoinKey(logRow, logbookColumns, false);
+        let candidates = fullKey ? baseRowsByKey.get(fullKey) || [] : [];
+        if (!candidates.length && partialKey) {
+          candidates = baseRowsByBuildingRoom.get(partialKey) || [];
+        }
+
+        const logName = normalizeText(logbookColumns.roomName
+          ? cleanValue(logRow[logbookColumns.roomName])
+          : "");
+        const ranked = candidates.map((candidate) => ({
+          candidate,
+          score: logName && baseColumns.roomName &&
+            normalizeText(cleanValue(candidate[baseColumns.roomName])) === logName ? 1 : 0
+        }));
+        const bestScore = ranked.length ? Math.max(...ranked.map(({ score }) => score)) : -1;
+        const bestCandidates = ranked.filter(({ score }) => score === bestScore);
+        const baseRow = bestCandidates.length === 1 ? bestCandidates[0].candidate : null;
+        const joinStatus = baseRow
+          ? "matched"
+          : bestCandidates.length > 1
+            ? "ambiguous"
+            : "unmatched";
+        if (joinStatus === "matched") matchedCount++;
+        if (joinStatus === "ambiguous") ambiguousCount++;
+
+        const merged = Object.assign(Object.create(null), logRow);
+        if (baseRow) {
+          for (const header of base.headers) {
+            if (!cleanValue(merged[header])) merged[header] = baseRow[header] ?? "";
+          }
+        }
+        merged.__joinStatus = joinStatus;
+        return merged;
+      });
+
+      const headers = [...new Set([...logbook.headers, ...base.headers])];
+      state.selectionExtension?.clearSelection();
+      state.csvHeaders = headers;
+      state.csvRows = mergedRows;
+      state.csvColumns = getCsvColumns(headers);
+      updateColorByAvailability();
+      state.roomCol = logbookColumns.room || baseColumns.room;
+      if (!state.roomCol) throw new Error("The layout logbook has no room number column.");
+      state.expandedRows.clear();
+      state.selectedRoom = "";
+      state.selectedRecord = null;
+      state.selectedModelObjectIds.clear();
+      state.selectedRoomCategory = null;
+      state.chartFilter = null;
+      state.roomMap.clear();
+      for (const row of mergedRows) {
+        const key = normalizeRoom(cleanValue(row[state.roomCol]));
+        if (!key) continue;
+        if (!state.roomMap.has(key)) state.roomMap.set(key, []);
+        state.roomMap.get(key).push(row);
+      }
+      indexCsvRowsByIdentity();
+
+      dom.roomNumberColSelect.innerHTML = headers
+        .map((header) => `<option value="${escapeHtml(header)}">${escapeHtml(header)}</option>`)
+        .join("");
+      dom.roomNumberColSelect.value = state.roomCol;
+      renderCsvPreview();
+      populateFiltersAndSelectors();
+      renderSelectedRoomRecords([]);
+      if (state.speckleModelActive) refreshSpeckleRoomIndex();
+      else renderDashboard();
+      const unmatchedCount = mergedRows.length - matchedCount - ambiguousCount;
+      log(`Loaded ${mergedRows.length} layout rows; ${matchedCount} hygiene-data matches, ${ambiguousCount} ambiguous, ${unmatchedCount} unmatched.`);
+      return { rows: mergedRows.length, matchedCount, ambiguousCount, unmatchedCount };
+    }
+
+    function renderCsvPreview() {
+      if (!state.csvHeaders.length) {
+        dom.csvPreviewHead.innerHTML = "";
+        dom.csvPreviewBody.innerHTML = "";
+        return;
+      }
+      const previewRows = state.csvRows.slice(0, 100);
+      dom.csvPreviewHead.innerHTML = `<tr>${state.csvHeaders.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
+      dom.csvPreviewBody.innerHTML = previewRows
+        .map(
+          (r) =>
+            `<tr>${state.csvHeaders.map((h) => `<td>${escapeHtml(r[h])}</td>`).join("")}</tr>`
+        )
+        .join("") +
+        (state.csvRows.length > previewRows.length
+          ? `<tr><td colspan="${state.csvHeaders.length}" class="hygiene-empty">Preview limited to the first ${previewRows.length.toLocaleString()} of ${state.csvRows.length.toLocaleString()} rows. Full data remains available in the dashboard.</td></tr>`
+          : "");
+    }
+
+    function getBuildingKey(row) {
+      if (!state.csvColumns.building) return "";
+      const name = cleanValue(row[state.csvColumns.building]);
+      const codeColumn = state.csvColumns.buildingCode === state.csvColumns.building
+        ? ""
+        : state.csvColumns.buildingCode;
+      const code = cleanValue(row[codeColumn]);
+      return name || code ? JSON.stringify([name, code]) : "";
+    }
+
+    function getBuildingLabel(building) {
+      const name = cleanValue(building?.name);
+      const code = cleanValue(building?.code);
+      return name && code && name !== code
+        ? `${name} (${code})`
+        : name || code;
+    }
+
+    function updateBuildingRooms() {
+      const building = state.buildingChoices.get(dom.buildingSelect.value);
+      const floor = dom.buildingFloorSelect.value;
+      if (!building || !floor || !state.roomCol) {
+        dom.buildingRoomSelect.innerHTML = `<option value="">Choose building and floor first</option>`;
+        dom.buildingRoomSelect.disabled = true;
+        return;
+      }
+
+      const rooms = state.csvRows
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) =>
+          getBuildingKey(row) === dom.buildingSelect.value &&
+          cleanValue(row[state.csvColumns.floor]) === floor
+        )
+        .sort((a, b) => {
+          const roomOrder = String(a.row[state.roomCol] ?? "").localeCompare(
+            String(b.row[state.roomCol] ?? ""),
+            undefined,
+            { numeric: true, sensitivity: "base" }
+          );
+          if (roomOrder) return roomOrder;
+          return String(a.row[state.csvColumns.roomName] ?? "").localeCompare(
+            String(b.row[state.csvColumns.roomName] ?? "")
+          );
+        });
+
+      const roomCounts = new Map();
+      for (const { row } of rooms) {
+        const key = normalizeRoom(row[state.roomCol]);
+        roomCounts.set(key, (roomCounts.get(key) || 0) + 1);
+      }
+
+      dom.buildingRoomSelect.innerHTML =
+        `<option value="">-- Choose Room --</option>` +
+        rooms.map(({ row, index }) => {
+          const roomNumber = cleanValue(row[state.roomCol]);
+          const roomName = state.csvColumns.roomName
+            ? cleanValue(row[state.csvColumns.roomName])
+            : "";
+          const duplicateSuffix = roomCounts.get(normalizeRoom(roomNumber)) > 1
+            ? ` (record ${index + 1})`
+            : "";
+          const label = `${roomNumber}${roomName ? ` — ${roomName}` : ""}${duplicateSuffix}`;
+          return `<option value="${index}">${escapeHtml(label)}</option>`;
+        }).join("");
+      dom.buildingRoomSelect.disabled = rooms.length === 0;
+    }
+
+    function updateBuildingFloors() {
+      const selectedBuilding = state.buildingChoices.get(dom.buildingSelect.value);
+      const previousFloor = dom.buildingFloorSelect.value;
+      const floors = selectedBuilding && state.csvColumns.floor
+        ? [...new Set(state.csvRows
+          .filter((row) => getBuildingKey(row) === dom.buildingSelect.value)
+          .map((row) => cleanValue(row[state.csvColumns.floor]))
+          .filter(Boolean))]
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+        : [];
+
+      dom.buildingFloorSelect.innerHTML =
+        `<option value="">-- Choose Floor --</option>` +
+        floors.map((floor) => `<option value="${escapeHtml(floor)}">${escapeHtml(floor)}</option>`).join("");
+      dom.buildingFloorSelect.disabled = floors.length === 0;
+      if (floors.includes(previousFloor)) dom.buildingFloorSelect.value = previousFloor;
+      updateBuildingRooms();
+    }
+
+    function renderChoiceButtons(container, select, emptyLabel) {
+      container.innerHTML = [...select.options].map((option) => {
+        const label = option.value ? option.textContent : emptyLabel;
+        const pressed = option.value === select.value;
+        return `<button type="button" data-value="${escapeHtml(option.value)}" aria-pressed="${pressed}"${select.disabled ? " disabled" : ""}>${escapeHtml(label)}</button>`;
+      }).join("");
+    }
+
+    function renderSelectionButtons() {
+      renderChoiceButtons(dom.buildingButtons, dom.buildingSelect, "All buildings");
+      renderChoiceButtons(dom.buildingFloorButtons, dom.buildingFloorSelect, "All Etages");
+    }
+
+    function populateFiltersAndSelectors() {
+      const rooms = state.csvRows;
+      const departments = [...new Set(rooms
+        .map((row) => cleanValue(row[state.csvColumns.department]))
+        .filter(Boolean))].sort();
+      const costCenters = [...new Set(rooms
+        .map((row) => cleanValue(row[state.csvColumns.kst]))
+        .filter(Boolean))].sort();
+      const costCenterNames = [...new Set(rooms
+        .map((row) => cleanValue(
+          row[state.csvColumns.kstDescriptionNew2] ||
+          row[state.csvColumns.kstDescriptionNew] ||
+          row[state.csvColumns.kstDescription]
+        ))
+        .filter(Boolean))].sort();
+      const floorColumn = state.csvColumns.floor;
+      const floors = [...new Set(rooms
+        .map((row) => cleanValue(row[floorColumn]))
+        .filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
+      );
+      const hygieneCategories = [...new Set(rooms.map((row) =>
+        getLogbookCategory(row)
+      ))].sort((a, b) => a.localeCompare(b));
+
+      state.buildingChoices.clear();
+      for (const row of rooms) {
+        const key = getBuildingKey(row);
+        if (!key || state.buildingChoices.has(key)) continue;
+        const name = cleanValue(row[state.csvColumns.building]);
+        const codeColumn = state.csvColumns.buildingCode === state.csvColumns.building
+          ? ""
+          : state.csvColumns.buildingCode;
+        const code = cleanValue(row[codeColumn]);
+        state.buildingChoices.set(key, { name, code });
+      }
+
+      const buildings = [...state.buildingChoices.entries()]
+        .sort((a, b) => getBuildingLabel(a[1]).localeCompare(getBuildingLabel(b[1])));
+      dom.buildingSelect.innerHTML =
+        `<option value="">-- Choose Building --</option>` +
+        buildings.map(([key, building]) =>
+          `<option value="${escapeHtml(key)}">${escapeHtml(getBuildingLabel(building))}</option>`
+        ).join("");
+      dom.buildingSelect.disabled = buildings.length === 0;
+      dom.filterBuilding.innerHTML =
+        `<option value="">All Buildings</option>` +
+        buildings.map(([key, building]) =>
+          `<option value="${escapeHtml(key)}">${escapeHtml(getBuildingLabel(building))}</option>`
+        ).join("");
+
+      dom.filterDept.innerHTML =
+        `<option value="">All departments / KST</option>` +
+        departments.map((department) =>
+          `<option value="department|${escapeHtml(department)}">Fachbereich: ${escapeHtml(department)}</option>`
+        ).join("") +
+        costCenters.map((costCenter) =>
+          `<option value="kst|${escapeHtml(costCenter)}">KST: ${escapeHtml(costCenter)}</option>`
+        ).join("") +
+        costCenterNames.map((name) =>
+          `<option value="kstDescription|${escapeHtml(name)}">KST-Bez.: ${escapeHtml(name)}</option>`
+        ).join("");
+      dom.filterFloor.innerHTML =
+        `<option value="">All floors</option>` +
+        floors.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
+      dom.filterHygieneCategory.innerHTML =
+        `<option value="">All categories</option>` +
+        hygieneCategories.map((category) =>
+          `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`
+        ).join("");
+
+      dom.buildingFloorSelect.innerHTML = `<option value="">-- Choose Floor --</option>`;
+      dom.buildingFloorSelect.disabled = true;
+      dom.buildingRoomSelect.innerHTML = `<option value="">Choose building and floor first</option>`;
+      dom.buildingRoomSelect.disabled = true;
+      renderSelectionButtons();
+    }
+
+    function getRoomCategoryKey(value) {
+      const name = cleanValue(value);
+      return name ? normalizeRoom(name) : "__unclassified__";
+    }
+
+    function getFilteredRows({ ignoreChartFilter = false } = {}) {
+      const building = dom.filterBuilding.value;
+      const departmentFilter = dom.filterDept.value;
+      const floor = dom.filterFloor.value;
+      const hygieneCategory = dom.filterHygieneCategory.value;
+      const q = normalizeText(dom.filterSearch.value.trim());
+      const floorColumn = state.csvColumns.floor;
+      const filterParts = departmentFilter.split("|");
+      const filterType = filterParts[0] || "";
+      const filterValue = filterParts.length > 1 ? departmentFilter.slice(filterType.length + 1) : "";
+
+      return state.csvRows.filter((r) => {
+        if (building && getBuildingKey(r) !== building) return false;
+        if (filterValue && state.csvColumns[filterType] &&
+          cleanValue(r[state.csvColumns[filterType]]) !== filterValue) return false;
+        if (floor && floorColumn && cleanValue(r[floorColumn]) !== floor) return false;
+        if (hygieneCategory && getLogbookCategory(r) !== hygieneCategory) return false;
+        if (state.selectedRoomCategory && state.csvColumns.roomName &&
+          getRoomCategoryKey(r[state.csvColumns.roomName]) !== state.selectedRoomCategory.key) return false;
+        if (state.chartFilter && !ignoreChartFilter) {
+          const metadata = getHygieneMetadata(r);
+          if (state.chartFilter.type === "risk" &&
+            getRiskChartKey(metadata) !== state.chartFilter.key) return false;
+          if (state.chartFilter.type === "frequency" &&
+            (metadata.frequencyKey !== state.chartFilter.key ||
+              (state.chartFilter.areaTypes
+                ? !state.chartFilter.areaTypes.includes(metadata.areaType)
+                : state.chartFilter.areaType && metadata.areaType !== state.chartFilter.areaType))) return false;
+        }
+        if (q) {
+          const meta = getHygieneMetadata(r);
+          const hay = normalizeText([
+            ...Object.values(r),
+            meta.areaType,
+            meta.riskLabel,
+            meta.frequencyLabel
+          ].join(" "));
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function syncFilteredModelSelection() {
+      if (state.selectedRecord) return syncModelSelectionForRows([state.selectedRecord]);
+      if (state.selectedRoom) {
+        return syncModelSelectionForRows(
+          state.roomMap.get(normalizeRoom(state.selectedRoom)) || []
+        );
+      }
+      state.selectionExtension?.clearSelection();
+      return 0;
+    }
+
+    function hasActiveFilters() {
+      return Boolean(
+        dom.filterBuilding.value ||
+        dom.filterDept.value ||
+        dom.filterFloor.value ||
+        dom.filterHygieneCategory.value ||
+        dom.filterSearch.value.trim() ||
+        state.selectedRoomCategory ||
+        state.chartFilter
+      );
+    }
+
+    function getVisualRows(filteredRows) {
+      return state.selectedRecord && !hasActiveFilters()
+        ? [state.selectedRecord]
+        : filteredRows;
+    }
+
+    function getRoomIdentity(row) {
+      const locationColumn = state.csvColumns.floorPlan || state.csvColumns.floor;
+      return JSON.stringify([
+        getBuildingKey(row),
+        cleanValue(row[locationColumn]),
+        normalizeRoom(cleanValue(row[state.roomCol]))
+      ]);
+    }
+
+    function indexCsvRowsByIdentity() {
+      state.rowIndexesByIdentity.clear();
+      state.csvRows.forEach((row, index) => {
+        const identity = getRoomIdentity(row);
+        if (!state.rowIndexesByIdentity.has(identity)) state.rowIndexesByIdentity.set(identity, []);
+        state.rowIndexesByIdentity.get(identity).push(index);
+      });
+    }
+
+    function getUniqueRoomRows(rows) {
+      const uniqueRows = new Map();
+      for (const row of rows) {
+        const key = getRoomIdentity(row);
+        if (!uniqueRows.has(key)) uniqueRows.set(key, row);
+      }
+      return [...uniqueRows.values()];
+    }
+
+    function getSpeckleAreaTotal(rows) {
+      const uniqueRows = getUniqueRoomRows(rows);
+      let total = 0;
+      let matchedRooms = 0;
+      for (const row of uniqueRows) {
+        const area = state.modelAreaByRoom.get(getRoomIdentity(row));
+        if (area === undefined) continue;
+        total += area;
+        matchedRooms += 1;
+      }
+      return { total, matchedRooms, roomCount: uniqueRows.length };
+    }
+
+    function getRoomAreaCategories(rows) {
+      if (!state.csvColumns.roomName) {
+        return {
+          categories: [],
+          totalArea: 0,
+          matchedRooms: 0,
+          roomsWithoutArea: 0,
+          roomsWithConflictingCategories: 0
+        };
+      }
+
+      const rowsByIdentity = new Map();
+      for (const row of rows) {
+        const identity = getRoomIdentity(row);
+        if (!rowsByIdentity.has(identity)) rowsByIdentity.set(identity, []);
+        rowsByIdentity.get(identity).push(row);
+      }
+
+      const categoriesByKey = new Map();
+      let roomsWithoutArea = 0;
+      let roomsWithConflictingCategories = 0;
+      for (const [identity, roomRows] of rowsByIdentity) {
+        const area = state.modelAreaByRoom.get(identity);
+        if (area === undefined) {
+          roomsWithoutArea += 1;
+          continue;
+        }
+
+        const roomTypes = new Map();
+        for (const row of roomRows) {
+          const label = cleanValue(row[state.csvColumns.roomName]) || "Unspecified";
+          const key = getRoomCategoryKey(label === "Unspecified" ? "" : label);
+          if (!roomTypes.has(key)) roomTypes.set(key, label);
+        }
+        if (roomTypes.size !== 1) {
+          roomsWithConflictingCategories += 1;
+          continue;
+        }
+
+        const [key, label] = roomTypes.entries().next().value;
+        if (!categoriesByKey.has(key)) {
+          categoriesByKey.set(key, { key, label, area: 0, roomCount: 0 });
+        }
+        const category = categoriesByKey.get(key);
+        category.area += area;
+        category.roomCount += 1;
+      }
+
+      const categories = [...categoriesByKey.values()].sort((a, b) => b.area - a.area);
+      return {
+        categories,
+        totalArea: categories.reduce((total, category) => total + category.area, 0),
+        matchedRooms: categories.reduce((total, category) => total + category.roomCount, 0),
+        roomsWithoutArea,
+        roomsWithConflictingCategories
+      };
+    }
+
+    function getTreemapLayout(categories, width, height) {
+      const total = categories.reduce((sum, category) => sum + category.area, 0);
+      if (!total || !width || !height) return [];
+
+      const remaining = categories
+        .filter((category) => category.area > 0)
+        .map((category) => ({
+          category,
+          layoutArea: category.area / total * width * height
+        }));
+      const rectangles = [];
+
+      function worstAspect(row, shortSide) {
+        if (!row.length || shortSide <= 0) return Infinity;
+        const rowArea = row.reduce((sum, item) => sum + item.layoutArea, 0);
+        const smallest = Math.min(...row.map((item) => item.layoutArea));
+        const largest = Math.max(...row.map((item) => item.layoutArea));
+        return Math.max(
+          shortSide * shortSide * largest / (rowArea * rowArea),
+          rowArea * rowArea / (shortSide * shortSide * smallest)
+        );
+      }
+
+      function placeRow(row, x, y, rowWidth, rowHeight) {
+        const rowArea = row.reduce((sum, item) => sum + item.layoutArea, 0);
+        if (rowWidth < rowHeight) {
+          const stripWidth = Math.min(rowWidth, rowArea / rowHeight);
+          let cursorY = y;
+          row.forEach((item, index) => {
+            const tileHeight = index === row.length - 1
+              ? y + rowHeight - cursorY
+              : item.layoutArea / stripWidth;
+            rectangles.push({
+              category: item.category,
+              x,
+              y: cursorY,
+              width: stripWidth,
+              height: tileHeight
+            });
+            cursorY += tileHeight;
+          });
+          return { x: x + stripWidth, y, width: rowWidth - stripWidth, height: rowHeight };
+        }
+
+        const stripHeight = Math.min(rowHeight, rowArea / rowWidth);
+        let cursorX = x;
+        row.forEach((item, index) => {
+          const tileWidth = index === row.length - 1
+            ? x + rowWidth - cursorX
+            : item.layoutArea / stripHeight;
+          rectangles.push({
+            category: item.category,
+            x: cursorX,
+            y,
+            width: tileWidth,
+            height: stripHeight
+          });
+          cursorX += tileWidth;
+        });
+        return { x, y: y + stripHeight, width: rowWidth, height: rowHeight - stripHeight };
+      }
+
+      let x = 0;
+      let y = 0;
+      let remainingWidth = width;
+      let remainingHeight = height;
+      let row = [];
+      while (remaining.length) {
+        const next = remaining[0];
+        const shortSide = Math.min(remainingWidth, remainingHeight);
+        if (!row.length || worstAspect([...row, next], shortSide) <= worstAspect(row, shortSide)) {
+          row.push(remaining.shift());
+        } else {
+          ({ x, y, width: remainingWidth, height: remainingHeight } =
+            placeRow(row, x, y, remainingWidth, remainingHeight));
+          row = [];
+        }
+      }
+      if (row.length) {
+        placeRow(row, x, y, remainingWidth, remainingHeight);
+      }
+      return rectangles;
+    }
+
+    function getCategoryColor(index) {
+      return `hsl(${(index * 137.508 + 198) % 360} 48% 31%)`;
+    }
+
+    function renderRoomAreaAnalysis(rows) {
+      const areaData = getRoomAreaCategories(rows);
+      const { categories } = areaData;
+      const totalRooms = areaData.matchedRooms + areaData.roomsWithoutArea +
+        areaData.roomsWithConflictingCategories;
+
+      if (!state.csvColumns.roomName) {
+        dom.areaChartSummary.textContent = "The loaded CSV has no Raumbezeichnung column.";
+      } else if (!state.speckleModelActive) {
+        dom.areaChartSummary.textContent = "Waiting for Speckle room area properties.";
+      } else {
+        const notes = [];
+        if (areaData.roomsWithoutArea) {
+          notes.push(`${areaData.roomsWithoutArea} rooms without area data excluded`);
+        }
+        if (areaData.roomsWithConflictingCategories) {
+          notes.push(`${areaData.roomsWithConflictingCategories} rooms with conflicting designations excluded`);
+        }
+        dom.areaChartSummary.textContent =
+          `${categories.length} designations • ${areaData.totalArea.toFixed(1)} m² across ` +
+          `${areaData.matchedRooms.toLocaleString()} of ${totalRooms.toLocaleString()} rooms with valid category and area` +
+          (notes.length ? ` • ${notes.join(" • ")}` : "");
+      }
+
+      dom.clearRoomCategoryBtn.hidden = !state.selectedRoomCategory;
+      const positiveCategories = categories.filter((category) => category.area > 0);
+      const rectangles = getTreemapLayout(positiveCategories, 1000, 520);
+      if (!rectangles.length) {
+        const message = !state.speckleModelActive
+          ? "Room areas will appear after the Speckle model loads."
+          : "No room areas are available in this selection.";
+        dom.roomAreaTreemap.innerHTML = `<div class="area-treemap-empty">${escapeHtml(message)}</div>`;
+      } else {
+        dom.roomAreaTreemap.innerHTML = rectangles.map((rectangle, index) => {
+          const { category, x, y, width, height } = rectangle;
+          const isSelected = state.selectedRoomCategory?.key === category.key;
+          const showLabel = width >= 22 && height >= 32;
+          const showValue = width >= 18 && height >= 20;
+          const ariaLabel = `${category.label}: ${category.area.toFixed(1)} square metres across ${category.roomCount} rooms with area data`;
+          const label = showLabel
+            ? `<span class="area-treemap-label">${escapeHtml(category.label)}</span>`
+            : "";
+          const value = showValue
+            ? `<span class="area-treemap-value">${category.area.toFixed(1)} m²</span>`
+            : "";
+          return `<button type="button" class="area-treemap-tile" data-category-key="${escapeHtml(category.key)}" data-category-label="${escapeHtml(category.label)}" aria-label="${escapeHtml(ariaLabel)}" aria-pressed="${isSelected}" title="${escapeHtml(ariaLabel)}" style="left:${x / 10}%;top:${y / 5.2}%;width:${width / 10}%;height:${height / 5.2}%;background:${getCategoryColor(index)};">${label}${value}</button>`;
+        }).join("");
+        dom.roomAreaTreemap.querySelectorAll("button[data-category-key]").forEach((button) => {
+          button.addEventListener("click", () => {
+            toggleRoomCategory(button.dataset.categoryKey, button.dataset.categoryLabel);
+          });
+        });
+      }
+
+      const categoryQuery = dom.roomCategorySearch.value.trim().toLowerCase();
+      const visibleCategories = categories.filter((category) =>
+        category.label.toLowerCase().includes(categoryQuery)
+      );
+      dom.roomCategoryList.innerHTML = visibleCategories.length
+        ? visibleCategories.map((category) => {
+          const index = categories.indexOf(category);
+          const isSelected = state.selectedRoomCategory?.key === category.key;
+          return `<button type="button" class="room-category-choice" data-category-key="${escapeHtml(category.key)}" data-category-label="${escapeHtml(category.label)}" aria-pressed="${isSelected}" title="Filter rooms by ${escapeHtml(category.label)}"><span class="room-category-swatch" style="background:${getCategoryColor(index)};"></span><span class="room-category-name">${escapeHtml(category.label)}</span><span class="room-category-stat">${category.area.toFixed(1)} m²<br>${category.roomCount} with area</span></button>`;
+        }).join("")
+        : `<div class="area-analysis-note">${categoryQuery ? "No matching room designation." : state.speckleModelActive ? "No room categories with area data in this selection." : "Waiting for Speckle model area data."}</div>`;
+      dom.roomCategoryList.querySelectorAll("button[data-category-key]").forEach((button) => {
+        button.addEventListener("click", () => {
+          toggleRoomCategory(button.dataset.categoryKey, button.dataset.categoryLabel);
+        });
+      });
+    }
+
+    function toggleRoomCategory(key, label) {
+      state.selectedRoomCategory = state.selectedRoomCategory?.key === key
+        ? null
+        : { key, label };
+      clearSelectedRoom();
+      syncFilteredModelSelection();
+      renderDashboard();
+    }
+
+    function getSelectionDescription(rows) {
+      if (state.selectedRecord || state.selectedRoom) {
+        const row = state.selectedRecord ||
+          state.roomMap.get(normalizeRoom(state.selectedRoom))?.[0] ||
+          rows[0];
+        const name = row && state.csvColumns.roomName ? row[state.csvColumns.roomName] : "";
+        return `Selected room ${state.selectedRoom}${name ? ` — ${name}` : ""}`;
+      }
+
+      const building = state.buildingChoices.get(dom.filterBuilding.value);
+      const buildingLabel = building ? getBuildingLabel(building) : "";
+      const floor = dom.filterFloor.value;
+      const roomCount = getUniqueRoomRows(rows).length;
+      const scopeLabels = [];
+      if (buildingLabel) scopeLabels.push(buildingLabel);
+      if (floor) scopeLabels.push(`Etage ${floor}`);
+      if (state.selectedRoomCategory) {
+        scopeLabels.push(`Raumbezeichnung ${state.selectedRoomCategory.label}`);
+      }
+      if (scopeLabels.length) return `${scopeLabels.join(" • ")} • ${roomCount} rooms`;
+      if (rows.length !== state.csvRows.length) return `Filtered selection • ${roomCount} rooms`;
+      return `All buildings • ${roomCount} rooms`;
+    }
+
+    function getFrequencyColor(key) {
+      return FREQUENCY_GROUPS.find((group) => group.key === key)?.color || HYGIENE_RISK_COLORS.neutral;
+    }
+
+    function getRiskChartKey(metadata) {
+      return metadata.specialAssignment ? "unmapped" : metadata.riskKey;
+    }
+
+    function getStableCategoryColor(value) {
+      let hash = 2166136261;
+      for (const char of normalizeText(value)) {
+        hash ^= char.charCodeAt(0);
+        hash = Math.imul(hash, 16777619);
+      }
+      const hue = (hash >>> 0) % 360;
+      const saturation = 0.62;
+      const lightness = 0.53;
+      const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+      const segment = hue / 60;
+      const x = chroma * (1 - Math.abs(segment % 2 - 1));
+      const [red, green, blue] = segment < 1 ? [chroma, x, 0]
+        : segment < 2 ? [x, chroma, 0]
+        : segment < 3 ? [0, chroma, x]
+        : segment < 4 ? [0, x, chroma]
+        : segment < 5 ? [x, 0, chroma]
+        : [chroma, 0, x];
+      const offset = lightness - chroma / 2;
+      return `#${[red, green, blue]
+        .map((channel) => Math.round((channel + offset) * 255).toString(16).padStart(2, "0"))
+        .join("")}`;
+    }
+
+    function getCostDensityValue(row) {
+      const directValue = state.csvColumns.costDensity
+        ? parseNumericValue(row[state.csvColumns.costDensity])
+        : undefined;
+      if (directValue !== undefined) return directValue;
+      const cost = state.csvColumns.cost
+        ? parseNumericValue(row[state.csvColumns.cost])
+        : undefined;
+      const area = state.csvColumns.area
+        ? parseArea(row[state.csvColumns.area])
+        : undefined;
+      return cost !== undefined && area > 0 ? cost / area : undefined;
+    }
+
+    function hasCostDensityData() {
+      return state.csvRows.some((row) => getCostDensityValue(row) !== undefined);
+    }
+
+    function updateColorByAvailability() {
+      const costDensityOption = dom.colorByMode.querySelector('option[value="costDensity"]');
+      costDensityOption.disabled = !hasCostDensityData();
+      if (costDensityOption.disabled && state.colorByMode === "costDensity") {
+        state.colorByMode = "risk";
+        dom.colorByMode.value = state.colorByMode;
+      }
+    }
+
+    const NUMERIC_VISUAL_COLORS = ["#60a5fa", "#2dd4bf", "#fbbf24", "#f97316", "#fb7185"];
+
+    function getNumericVisualBins(rows, mode) {
+      const values = rows.map((row) => mode === "area"
+        ? parseArea(row[state.csvColumns.area])
+        : getCostDensityValue(row)
+      ).filter((value) => value !== undefined).sort((a, b) => a - b);
+      if (!values.length) return [];
+      const thresholds = [0.2, 0.4, 0.6, 0.8].map((fraction) =>
+        values[Math.floor((values.length - 1) * fraction)]
+      );
+      return NUMERIC_VISUAL_COLORS.map((color, index) => {
+        const lower = index === 0 ? undefined : thresholds[index - 1];
+        const upper = index === NUMERIC_VISUAL_COLORS.length - 1
+          ? undefined
+          : thresholds[index];
+        const label = values[0] === values[values.length - 1]
+          ? `All ${formatMetricNumber(values[0], mode)}`
+          : index === 0
+            ? `≤ ${formatMetricNumber(upper, mode)}`
+            : index === NUMERIC_VISUAL_COLORS.length - 1
+              ? `> ${formatMetricNumber(lower, mode)}`
+              : `${formatMetricNumber(lower, mode)}–${formatMetricNumber(upper, mode)}`;
+        return { key: String(index), label, color, lower, upper };
+      });
+    }
+
+    function getVisualDescriptor(row, mode, numericBins) {
+      const metadata = getHygieneMetadata(row);
+      if (mode === "risk") {
+        if (metadata.specialAssignment) {
+          return {
+            key: `special:${metadata.assignmentLabel}`,
+            label: metadata.assignmentLabel,
+            color: HYGIENE_RISK_COLORS.neutral
+          };
+        }
+        return {
+          key: metadata.riskKey,
+          label: metadata.riskLabel,
+          color: HYGIENE_RISK_COLORS[metadata.riskKey] || HYGIENE_RISK_COLORS.neutral
+        };
+      }
+      if (mode === "frequency") {
+        const group = FREQUENCY_GROUPS.find((entry) => entry.key === metadata.frequencyKey);
+        return group
+          ? { key: group.key, label: group.label, color: group.color }
+          : { key: "unmapped", label: "Unmapped", color: HYGIENE_RISK_COLORS.neutral };
+      }
+      if (mode === "department" || mode === "costCenter") {
+        const value = mode === "department"
+          ? cleanValue(row[state.csvColumns.department])
+          : cleanValue(row[state.csvColumns.kstDescriptionNew2]) ||
+            cleanValue(row[state.csvColumns.kstDescriptionNew]) ||
+            cleanValue(row[state.csvColumns.kstDescription]) ||
+            cleanValue(row[state.csvColumns.kst]);
+        const label = value || "Not listed";
+        return {
+          key: value ? normalizeColumnName(value) : "__missing__",
+          label,
+          color: value ? getStableCategoryColor(value) : HYGIENE_RISK_COLORS.neutral
+        };
+      }
+
+      const numericValue = mode === "area"
+        ? parseArea(row[state.csvColumns.area])
+        : getCostDensityValue(row);
+      if (numericValue === undefined) {
+        return { key: "__missing__", label: "No value", color: HYGIENE_RISK_COLORS.neutral };
+      }
+      const binIndex = numericBins.findIndex((bin) =>
+        bin.upper === undefined || numericValue <= bin.upper
+      );
+      const bin = numericBins[Math.max(0, binIndex)];
+      return bin
+        ? { key: bin.key, label: bin.label, color: bin.color }
+        : { key: "__missing__", label: "No value", color: HYGIENE_RISK_COLORS.neutral };
+    }
+
+    function renderVisualLegend(entries, activeCount, ghostCount) {
+      const visibleEntries = [...entries.values()]
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+        .slice(0, 8);
+      const remaining = entries.size - visibleEntries.length;
+      const legend = visibleEntries.map((entry) =>
+        `<span class="visual-legend-item" title="${escapeHtml(entry.label)}"><span class="visual-legend-swatch" style="background:${entry.color}"></span>${escapeHtml(entry.label)}</span>`
+      );
+      if (remaining > 0) {
+        legend.push(`<span class="visual-legend-item">+${remaining} more</span>`);
+      }
+      legend.push(`<span class="visual-legend-item">${state.allModelObjectIds.size
+        ? `${activeCount.toLocaleString()} active · ${ghostCount.toLocaleString()} context`
+        : "Waiting for model objects"}</span>`);
+      dom.visualLegend.innerHTML = legend.join("");
+    }
+
+    function getRiskBadgeClass(metadata) {
+      if (metadata.specialAssignment) return "risk-neutral";
+      return ["high", "medium", "low"].includes(metadata.riskKey)
+        ? `risk-${metadata.riskKey}`
+        : "risk-neutral";
+    }
+
+    function getColorModeLabel(mode = state.colorByMode) {
+      return ({
+        risk: "Hygiene Risk Category",
+        frequency: "Cleaning Frequency",
+        department: "Fachbereich",
+        costCenter: "Kostenstelle / KST-Bez.",
+        area: "Fläche (m²)",
+        costDensity: "Cost Density (€/m²)"
+      })[mode] || "Category";
+    }
+
+    function renderRiskDistribution(rows) {
+      const entries = [
+        { key: "high", label: "High (B/C)", color: HYGIENE_RISK_COLORS.high, count: 0 },
+        { key: "medium", label: "Medium (B)", color: HYGIENE_RISK_COLORS.medium, count: 0 },
+        { key: "low", label: "Low (A/B)", color: HYGIENE_RISK_COLORS.low, count: 0 },
+        { key: "unmapped", label: "Unclassified", color: HYGIENE_RISK_COLORS.neutral, count: 0 }
+      ];
+      const byKey = new Map(entries.map((entry) => [entry.key, entry]));
+      rows.forEach((row) => {
+        const key = getRiskChartKey(getHygieneMetadata(row));
+        (byKey.get(key) || byKey.get("unmapped")).count++;
+      });
+
+      const total = entries.reduce((sum, entry) => sum + entry.count, 0);
+      dom.riskChartSummary.textContent = `${total.toLocaleString()} listed zones · provisional`;
+      if (!total) {
+        dom.riskDistributionChart.innerHTML = `<div class="hygiene-empty">No rows match the current filters.</div>`;
+        return;
+      }
+
+      const radius = 39;
+      const circumference = 2 * Math.PI * radius;
+      let offset = 0;
+      const selectedRisk = state.selectedRecord
+        ? getRiskChartKey(getHygieneMetadata(state.selectedRecord))
+        : "";
+      const circles = entries.filter((entry) => entry.count > 0).map((entry) => {
+        const length = circumference * entry.count / total;
+        const selected = state.chartFilter?.type === "risk" &&
+          state.chartFilter.key === entry.key;
+        const circle = `<circle cx="60" cy="60" r="${radius}" fill="none" stroke="${entry.color}" stroke-width="15" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)" data-risk-key="${entry.key}" role="button" tabindex="0" aria-label="Filter by ${escapeHtml(entry.label)}" aria-pressed="${selected}" style="cursor:pointer;pointer-events:stroke" />`;
+        offset += length;
+        return circle;
+      }).join("");
+      const legend = entries.map((entry) =>
+        `<button type="button" class="risk-legend-item risk-legend-button${selectedRisk === entry.key ? " is-selected" : ""}" data-risk-key="${entry.key}" aria-pressed="${state.chartFilter?.type === "risk" && state.chartFilter.key === entry.key}" title="Filter by ${escapeHtml(entry.label)}"><span class="hygiene-swatch" style="background:${entry.color}"></span><span>${entry.label}</span><strong>${entry.count.toLocaleString()}</strong></button>`
+      ).join("");
+      dom.riskDistributionChart.innerHTML =
+        `<svg class="risk-donut" viewBox="0 0 120 120" role="img" aria-label="Risk classification distribution">${circles}<text x="60" y="58" text-anchor="middle" fill="currentColor" font-size="17" font-weight="700">${total.toLocaleString()}</text><text x="60" y="73" text-anchor="middle" fill="#94a3b8" font-size="8">listed zones</text></svg><div class="risk-legend">${legend}</div>`;
+    }
+
+    function renderFrequencyBreakdown(rows) {
+      const areasByType = new Map();
+      for (const row of rows) {
+        const metadata = getHygieneMetadata(row);
+        if (metadata.area === undefined || metadata.area <= 0) continue;
+        if (!areasByType.has(metadata.areaType)) {
+          areasByType.set(metadata.areaType, {
+            label: metadata.areaType,
+            areaTypes: [metadata.areaType],
+            total: 0,
+            byFrequency: new Map()
+          });
+        }
+        const category = areasByType.get(metadata.areaType);
+        category.total += metadata.area;
+        category.byFrequency.set(
+          metadata.frequencyKey,
+          (category.byFrequency.get(metadata.frequencyKey) || 0) + metadata.area
+        );
+      }
+
+      const sorted = [...areasByType.values()].sort((a, b) => b.total - a.total);
+      const shown = sorted.slice(0, 5);
+      if (sorted.length > shown.length) {
+        const other = {
+          label: `Other (${sorted.length - shown.length} types)`,
+          areaTypes: [],
+          total: 0,
+          byFrequency: new Map()
+        };
+        sorted.slice(5).forEach((category) => {
+          other.total += category.total;
+          other.areaTypes.push(...category.areaTypes);
+          category.byFrequency.forEach((area, key) =>
+            other.byFrequency.set(key, (other.byFrequency.get(key) || 0) + area)
+          );
+        });
+        shown.push(other);
+      }
+
+      const totalArea = sorted.reduce((sum, category) => sum + category.total, 0);
+      dom.frequencyChartSummary.textContent = totalArea
+        ? `${formatArea(totalArea)} from Logbuch · recommendations are provisional`
+        : "No Logbuch area values in this selection";
+      if (!shown.length) {
+        dom.frequencyBreakdownChart.innerHTML = `<div class="hygiene-empty">No area values available.</div>`;
+      } else {
+        dom.frequencyBreakdownChart.innerHTML = shown.map((category) => {
+          const selectedRoomMetadata = state.selectedRecord
+            ? getHygieneMetadata(state.selectedRecord)
+            : null;
+          const segments = FREQUENCY_GROUPS
+            .filter((group) => (category.byFrequency.get(group.key) || 0) > 0)
+            .map((group) => {
+              const area = category.byFrequency.get(group.key);
+              const width = area / category.total * 100;
+              const isSelected = state.chartFilter?.type === "frequency" &&
+                state.chartFilter.key === group.key &&
+                JSON.stringify(state.chartFilter.areaTypes || [state.chartFilter.areaType]) ===
+                  JSON.stringify(category.areaTypes);
+              const highlightsSelection = selectedRoomMetadata?.frequencyKey === group.key &&
+                selectedRoomMetadata?.areaType === category.label;
+              return `<button type="button" class="frequency-segment${highlightsSelection || isSelected ? " is-selected" : ""}" data-frequency-key="${group.key}" data-frequency-area-types="${escapeHtml(JSON.stringify(category.areaTypes))}" aria-pressed="${isSelected}" aria-label="Filter ${escapeHtml(category.label)} by ${escapeHtml(group.label)}" style="width:${width}%;background:${group.color}" title="${escapeHtml(group.label)}: ${formatArea(area)}"></button>`;
+            }).join("");
+          return `<div class="frequency-chart-row" title="${escapeHtml(category.label)}"><span class="frequency-area-label">${escapeHtml(category.label)}</span><div class="frequency-stacked-bar">${segments}</div><span class="frequency-area-total">${category.total.toLocaleString("de-DE", { maximumFractionDigits: 0 })} m²</span></div>`;
+        }).join("");
+      }
+      dom.frequencyLegend.innerHTML = FREQUENCY_GROUPS.map((group) =>
+        `<span class="frequency-legend-item"><span class="hygiene-swatch" style="background:${group.color}"></span>${escapeHtml(group.label)}</span>`
+      ).join("");
+    }
+
+    function updateHygieneModelColors(rows) {
+      if (!state.csvRows.length) return;
+      const visualRows = getVisualRows(rows);
+      const numericBins = ["area", "costDensity"].includes(state.colorByMode)
+        ? getNumericVisualBins(state.csvRows, state.colorByMode)
+        : [];
+      const descriptorsByRow = new Map(state.csvRows.map((row) => [
+        row,
+        getVisualDescriptor(row, state.colorByMode, numericBins)
+      ]));
+      state.visualMetricByRow = descriptorsByRow;
+
+      const legendEntries = new Map();
+      for (const row of visualRows) {
+        const descriptor = descriptorsByRow.get(row);
+        const entry = legendEntries.get(descriptor.key);
+        if (entry) entry.count++;
+        else legendEntries.set(descriptor.key, { ...descriptor, count: 1 });
+      }
+
+      const descriptorByObjectId = new Map();
+      for (const row of visualRows) {
+        const descriptor = descriptorsByRow.get(row);
+        for (const objectId of getModelObjectIdsForRows([row])) {
+          const previous = descriptorByObjectId.get(objectId);
+          descriptorByObjectId.set(objectId, previous && previous.key !== descriptor.key
+            ? { key: "__conflict__", label: "Conflicting room records", color: HYGIENE_RISK_COLORS.neutral }
+            : descriptor);
+        }
+      }
+      for (const objectId of state.selectedModelObjectIds) {
+        if (!descriptorByObjectId.has(objectId)) {
+          descriptorByObjectId.set(objectId, {
+            key: "__unclassified__",
+            label: "Unclassified model object",
+            color: HYGIENE_RISK_COLORS.neutral
+          });
+        }
+      }
+
+      const groupsByColor = new Map();
+      const colorsByObjectId = new Map();
+      for (const [objectId, descriptor] of descriptorByObjectId) {
+        colorsByObjectId.set(objectId, descriptor.color);
+        if (!groupsByColor.has(descriptor.color)) groupsByColor.set(descriptor.color, []);
+        groupsByColor.get(descriptor.color).push(objectId);
+      }
+      const activeObjectIds = new Set(descriptorByObjectId.keys());
+      state.activeModelObjectIds = activeObjectIds;
+      const colorGroups = [...groupsByColor.entries()].map(([color, objectIds]) => ({
+        color,
+        objectIds
+      }));
+      renderVisualLegend(legendEntries, activeObjectIds.size,
+        Math.max(0, state.allModelObjectIds.size - activeObjectIds.size));
+
+      if (state.speckleModelActive && state.visualStateController) {
+        state.visualStateController.apply({
+          allObjectIds: state.allModelObjectIds,
+          activeObjectIds,
+          colorGroups,
+          colorsByObjectId,
+          selectedObjectIds: state.selectedModelObjectIds,
+          ghostMode: state.ghostMode
+        });
+      }
+    }
+
+    function renderHygieneTable(rows) {
+      const columns = [
+        { key: "risk", label: "Kategorie / Risk / Frequency" },
+        { key: "room", label: "Raumnummer / Raumbezeichnung" },
+        { key: "location", label: "Gebäude / Haus / Etage" },
+        { key: "department", label: "Fachbereich / Nutzer" },
+        { key: "area", label: "Fläche (m²)" },
+        { key: "details", label: "Details" }
+      ];
+      const sortIndicator = (key) => state.tableSort.column === key
+        ? `<span class="hygiene-sort-indicator">${state.tableSort.direction === "asc" ? "↑" : "↓"}</span>`
+        : "";
+      dom.hygieneTableHead.innerHTML = `<tr>${columns.map((column) =>
+        `<th${column.key === "details" ? "" : ` data-sort-key="${column.key}"`}>${column.label} ${sortIndicator(column.key)}</th>`
+      ).join("")}</tr>`;
+
+      const riskRank = { unmapped: 0, low: 1, medium: 2, high: 3 };
+      const sortedRows = [...rows].sort((a, b) => {
+        const key = state.tableSort.column;
+        let left;
+        let right;
+        if (key === "area") {
+          left = getHygieneMetadata(a).area;
+          right = getHygieneMetadata(b).area;
+          if (left === undefined) return 1;
+          if (right === undefined) return -1;
+          return (left - right) * (state.tableSort.direction === "asc" ? 1 : -1);
+        }
+        if (key === "risk") {
+          left = riskRank[getHygieneMetadata(a).riskKey] ?? 0;
+          right = riskRank[getHygieneMetadata(b).riskKey] ?? 0;
+          return (left - right) * (state.tableSort.direction === "asc" ? 1 : -1);
+        }
+        if (key === "location") {
+          left = `${getBuildingLabel({
+            name: a[state.csvColumns.building],
+            code: a[state.csvColumns.buildingCode]
+          })} ${a[state.csvColumns.floor] || ""} ${a[state.csvColumns.floorPlan] || ""}`;
+          right = `${getBuildingLabel({
+            name: b[state.csvColumns.building],
+            code: b[state.csvColumns.buildingCode]
+          })} ${b[state.csvColumns.floor] || ""} ${b[state.csvColumns.floorPlan] || ""}`;
+        } else if (key === "department") {
+          left = `${a[state.csvColumns.department] || ""} ${a[state.csvColumns.user] || ""}`;
+          right = `${b[state.csvColumns.department] || ""} ${b[state.csvColumns.user] || ""}`;
+        } else {
+          left = a[state.roomCol];
+          right = b[state.roomCol];
+        }
+        return String(left ?? "").localeCompare(String(right ?? ""), undefined, {
+          numeric: true,
+          sensitivity: "base"
+        }) * (state.tableSort.direction === "asc" ? 1 : -1);
+      });
+
+      dom.hygieneRowCount.textContent = sortedRows.length.toLocaleString();
+      const allRows = state.csvRows;
+      const matched = allRows.filter((row) => row.__joinStatus === "matched").length;
+      const ambiguous = allRows.filter((row) => row.__joinStatus === "ambiguous").length;
+      const unmatched = allRows.filter((row) => row.__joinStatus === "unmatched").length;
+      dom.hygieneJoinStatus.textContent = allRows.some((row) => row.__joinStatus)
+        ? `Base CSV join: ${matched.toLocaleString()} matched · ${ambiguous.toLocaleString()} ambiguous · ${unmatched.toLocaleString()} unmatched`
+        : "Speckle matching uses room number; linked rows are shown above.";
+
+      if (!sortedRows.length) {
+        dom.hygieneTableBody.innerHTML = `<tr><td colspan="${columns.length}" class="hygiene-empty">No rooms match the current filters.</td></tr>`;
+      } else {
+        dom.hygieneTableBody.innerHTML = sortedRows.map((row) => {
+          const rowIndex = state.csvRows.indexOf(row);
+          const metadata = getHygieneMetadata(row);
+          const roomNumber = cleanValue(row[state.roomCol]) || "—";
+          const roomName = state.csvColumns.roomName
+            ? cleanValue(row[state.csvColumns.roomName])
+            : "";
+          const visualMetric = state.visualMetricByRow.get(row) ||
+            getVisualDescriptor(row, state.colorByMode, []);
+          const buildingLabel = getBuildingLabel({
+            name: state.csvColumns.building ? row[state.csvColumns.building] : "",
+            code: state.csvColumns.buildingCode ? row[state.csvColumns.buildingCode] : ""
+          });
+          const floor = state.csvColumns.floor ? cleanValue(row[state.csvColumns.floor]) : "";
+          const plan = state.csvColumns.floorPlan ? cleanValue(row[state.csvColumns.floorPlan]) : "";
+          const department = state.csvColumns.department
+            ? cleanValue(row[state.csvColumns.department])
+            : "";
+          const kst = state.csvColumns.kst ? cleanValue(row[state.csvColumns.kst]) : "";
+          const kstDescription = cleanValue(row[state.csvColumns.kstDescriptionNew2]) ||
+            cleanValue(row[state.csvColumns.kstDescriptionNew]) ||
+            cleanValue(row[state.csvColumns.kstDescription]);
+          const user = state.csvColumns.user ? cleanValue(row[state.csvColumns.user]) : "";
+          const assignment = metadata.specialAssignment
+            ? `<span class="assignment-badge risk-neutral">${escapeHtml(metadata.assignmentLabel)}</span>`
+            : "";
+          const joinWarning = row.__joinStatus === "ambiguous" || row.__joinStatus === "unmatched"
+            ? `<small class="hygiene-join-warning ${row.__joinStatus}">Base CSV ${row.__joinStatus}</small>`
+            : "";
+          const selected = row === state.selectedRecord;
+          const expanded = state.expandedRows.has(rowIndex);
+          const category = getLogbookCategory(row);
+          const title = `${roomNumber} · ${roomName} · ${category} · ${metadata.riskLabel}`;
+          const location = [
+            buildingLabel || "Building not listed",
+            floor && `Etage ${floor}`,
+            plan
+          ].filter(Boolean).join(" · ");
+          const deptText = department || kst || "—";
+          const deptDetails = [
+            kst && `KST ${kst}`,
+            kstDescription,
+            user && `Nutzer: ${user}`
+          ].filter(Boolean).join(" · ");
+          const objectIds = getModelObjectIdsForRows([row]);
+          const joinStatusLabel = row.__joinStatus === "matched"
+            ? "Matched"
+            : row.__joinStatus === "ambiguous"
+              ? "Ambiguous — multiple candidates"
+              : row.__joinStatus === "unmatched"
+                ? "Unmatched — no base record"
+                : "Not dual-file data";
+          const detailItems = [
+            ["Raumart / DIN 277 type", metadata.areaType],
+            ["Recommended cleaning", metadata.frequencyLabel],
+            ["Haus / Etage / Grundriss", state.csvColumns.floorPlan && cleanValue(row[state.csvColumns.floorPlan])],
+            ["Gesellschaft", state.csvColumns.society && row[state.csvColumns.society]],
+            ["Nutzer Büroräume", state.csvColumns.userOffices && row[state.csvColumns.userOffices]],
+            ["IT / WLAN", state.csvColumns.itWlan && row[state.csvColumns.itWlan]],
+            ["Renoviert", state.csvColumns.renovated && row[state.csvColumns.renovated]],
+            ["KST-Bez. NEU", state.csvColumns.kstDescriptionNew && row[state.csvColumns.kstDescriptionNew]],
+            ["KST-Bez. NEU2", state.csvColumns.kstDescriptionNew2 && row[state.csvColumns.kstDescriptionNew2]],
+            ["Cost", state.csvColumns.cost && row[state.csvColumns.cost]],
+            ["Cost density (€/m²)", state.csvColumns.costDensity && row[state.csvColumns.costDensity]],
+            ["Speckle Object ID", objectIds.length ? objectIds.join(", ") : "Not linked"],
+            ["Hygiene data join", joinStatusLabel]
+          ];
+          const secondary = expanded
+            ? `<tr class="hygiene-secondary-row"><td colspan="${columns.length}"><div class="hygiene-detail-grid">${detailItems.map(([label, value]) =>
+              `<span><strong>${escapeHtml(label)}:</strong> ${escapeHtml(cleanValue(value) || "—")}</span>`
+            ).join("")}</div></td></tr>`
+            : "";
+          return `<tr data-row-index="${rowIndex}" title="${escapeHtml(title)}" class="${selected ? "selected-row" : ""}"><td><strong class="hygiene-room-cell">${escapeHtml(category)}</strong><span class="risk-badge ${getRiskBadgeClass(metadata)}">${escapeHtml(metadata.riskLabel)}</span><span class="frequency-badge" style="color:${getFrequencyColor(metadata.frequencyKey)}">${escapeHtml(metadata.frequencyLabel)}</span><span class="visual-color-badge" style="--metric-color:${visualMetric.color}" title="${escapeHtml(getColorModeLabel())}: ${escapeHtml(visualMetric.label)}"><span class="visual-legend-swatch"></span>${escapeHtml(visualMetric.label)}</span>${assignment}${joinWarning}<small class="hygiene-room-cell">Risk mapping: ${escapeHtml(metadata.areaType)}</small></td><td class="hygiene-room-cell"><strong>${escapeHtml(roomNumber)}</strong><small>${escapeHtml(roomName || "No room designation")}</small></td><td>${escapeHtml(location)}</td><td class="hygiene-room-cell"><strong>${escapeHtml(deptText)}</strong><small>${escapeHtml(deptDetails || "—")}</small></td><td title="Area sourced from Logbuch AKH m²">${formatArea(metadata.area)}</td><td><button class="hygiene-detail-button" type="button" data-expand-index="${rowIndex}" aria-expanded="${expanded}">${expanded ? "Less" : "More"}</button></td></tr>${secondary}`;
+        }).join("");
+      }
+
+      dom.hygieneTableHead.querySelectorAll("th[data-sort-key]").forEach((header) => {
+        header.addEventListener("click", () => {
+          const key = header.dataset.sortKey;
+          state.tableSort = {
+            column: key,
+            direction: state.tableSort.column === key && state.tableSort.direction === "asc"
+              ? "desc"
+              : "asc"
+          };
+          renderDashboard();
+        });
+      });
+      dom.hygieneTableBody.onclick = (event) => {
+        const expandButton = event.target.closest("button[data-expand-index]");
+        if (expandButton) {
+          const index = Number(expandButton.dataset.expandIndex);
+          const scrollTop = dom.hygieneTableBody.parentElement.scrollTop;
+          state.expandedRows.has(index)
+            ? state.expandedRows.delete(index)
+            : state.expandedRows.add(index);
+          renderDashboard();
+          dom.hygieneTableBody.parentElement.scrollTop = scrollTop;
+          return;
+        }
+        const tableRow = event.target.closest("tr[data-row-index]");
+        if (!tableRow) return;
+        const index = Number(tableRow.dataset.rowIndex);
+        if (selectRoomRecord(index)) void zoomToRows([state.csvRows[index]]);
+      };
+    }
+
+    function renderHygieneOverview(rows, chartRows = rows) {
+      dom.hygieneScore.textContent = "—";
+      dom.compliantZones.textContent = "—";
+      dom.pendingCleaningTasks.textContent = "—";
+      dom.highRiskZones.textContent = rows.filter((row) =>
+        getHygieneMetadata(row).riskKey === "high"
+      ).length.toLocaleString();
+      renderRiskDistribution(chartRows);
+      renderFrequencyBreakdown(chartRows);
+    }
+
+    async function zoomToRows(rows) {
+      if (!state.cameraController || !state.speckleModelActive) return;
+      const ids = getModelObjectIdsForRows(rows);
+      if (!ids.length) return;
+      try {
+        state.cameraController.setCameraView(ids, true, 1);
+      } catch (error) {
+        log(`Could not focus the selected model room: ${describeSpeckleViewerError(error)}`);
+      }
+    }
+
+    function renderDashboard() {
+      const rows = getFilteredRows();
+      const chartRows = getFilteredRows({ ignoreChartFilter: true });
+      updateHygieneModelColors(rows);
+      renderSelectionButtons();
+      renderHygieneOverview(rows, chartRows);
+      renderHygieneTable(rows);
+      const selectedRoomRows = state.selectedRoom
+        ? state.roomMap.get(normalizeRoom(cleanValue(state.selectedRoom))) || []
+        : [];
+      const areaScopeRows = state.selectedRecord
+        ? [state.selectedRecord]
+        : state.selectedRoom
+          ? selectedRoomRows
+          : rows;
+      const areaSummary = getSpeckleAreaTotal(areaScopeRows);
+      const areaAvailable = state.speckleModelActive && areaSummary.matchedRooms > 0;
+      dom.viewerSelectionArea.textContent = areaAvailable
+        ? `${areaSummary.total.toFixed(1)} m²`
+        : "—";
+      dom.viewerSelectionAreaHint.textContent = areaAvailable
+        ? `${areaSummary.matchedRooms.toLocaleString()} of ${areaSummary.roomCount.toLocaleString()} rooms have Speckle area data`
+        : state.speckleModelActive
+          ? "No unambiguous Speckle room area values for this selection."
+          : state.speckleHostedFallbackActive
+            ? "Room properties and CSV synchronization are unavailable in the hosted viewer."
+          : "Waiting for Speckle room properties.";
+    }
+
+    function renderSelectionDrawer(records) {
+      const row = state.selectedRecord || records[0] || null;
+      const objectIds = row
+        ? getModelObjectIdsForRows(records.length ? records : [row])
+        : [...state.selectedModelObjectIds];
+      const visible = Boolean(row || state.selectedRoom || objectIds.length);
+      dom.selectionDrawer.hidden = !visible;
+      if (!visible) return;
+
+      const metadata = row ? getHygieneMetadata(row) : null;
+      const building = row
+        ? getBuildingLabel({
+          name: row[state.csvColumns.building],
+          code: row[state.csvColumns.buildingCode]
+        })
+        : "";
+      const fields = [
+        ["Raumnummer", row && cleanValue(row[state.roomCol]) || state.selectedRoom],
+        ["Raumbezeichnung", row && cleanValue(row[state.csvColumns.roomName])],
+        ["Gebäude", building],
+        ["Haus / Etage / Grundriss", row && cleanValue(row[state.csvColumns.floorPlan])],
+        ["Etage", row && cleanValue(row[state.csvColumns.floor])],
+        ["Gesellschaft", row && cleanValue(row[state.csvColumns.society])],
+        ["Nutzer", row && cleanValue(row[state.csvColumns.user])],
+        ["Nutzer Büroräume", row && cleanValue(row[state.csvColumns.userOffices])],
+        ["IT / WLAN", row && cleanValue(row[state.csvColumns.itWlan])],
+        ["Renoviert", row && cleanValue(row[state.csvColumns.renovated])],
+        ["Fachbereich", row && cleanValue(row[state.csvColumns.department])],
+        ["Kostenstelle", row && cleanValue(row[state.csvColumns.kst])],
+        ["KST-Bez. NEU", row && cleanValue(row[state.csvColumns.kstDescriptionNew])],
+        ["KST-Bez. NEU2", row && cleanValue(row[state.csvColumns.kstDescriptionNew2])],
+        ["DIN 277 / Risk", metadata && `${metadata.areaType} · ${metadata.riskLabel}`],
+        ["Recommended cleaning", metadata && metadata.frequencyLabel],
+        ["Fläche", metadata && formatArea(metadata.area)],
+        ["Cost", row && cleanValue(row[state.csvColumns.cost])],
+        ["Cost density", row && getCostDensityValue(row) !== undefined
+          ? `${getCostDensityValue(row).toLocaleString("de-DE", { maximumFractionDigits: 2 })} €/m²`
+          : ""],
+        ["Speckle ID", objectIds.join(", ") || "Not linked"]
+      ];
+      const summaryRoom = fields[0][1] || "Model object";
+      dom.selectionDrawerSummary.textContent =
+        `${records.length > 1 ? `${records.length} records · ` : ""}Active selection · ${summaryRoom}`;
+      dom.selectionDrawerDetails.innerHTML = fields.map(([label, value]) =>
+        `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(cleanValue(value) || "—")}</dd>`
+      ).join("");
+    }
+
+    function renderSelectedRoomRecords(records) {
+      renderSelectionDrawer(records);
+      if (!records.length) {
+        const message = state.selectedRoom
+          ? `<dt>Room Number</dt><dd class="mono">${escapeHtml(state.selectedRoom)}</dd><dt>CSV Match</dt><dd>Not found in loaded CSV</dd>`
+          : `<dt>Status</dt><dd>No room selected</dd>`;
+        dom.selectedRoomCard.innerHTML = message;
+        dom.csvDetailList.innerHTML = state.selectedRoom
+          ? message
+          : `<dt>Status</dt><dd>Select a room in the building panel, model, or dashboard</dd>`;
+        return;
+      }
+
+      const details = records.map((record, index) => {
+        const recordLabel = records.length > 1
+          ? `<dt>CSV Record</dt><dd>${index + 1} of ${records.length}</dd>`
+          : "";
+        return recordLabel + Object.entries(record)
+          .map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value || "—")}</dd>`)
+          .join("");
+      }).join("");
+      dom.selectedRoomCard.innerHTML = details;
+      dom.csvDetailList.innerHTML = details;
+    }
+
+    function syncBuildingSelection(row) {
+      const buildingKey = getBuildingKey(row);
+      if (buildingKey && state.buildingChoices.has(buildingKey)) {
+        dom.buildingSelect.value = buildingKey;
+        dom.filterBuilding.value = buildingKey;
+        dom.buildingFloorSelect.value = "";
+        updateBuildingFloors();
+        const floor = cleanValue(row[state.csvColumns.floor]);
+        if (floor) {
+          dom.buildingFloorSelect.value = floor;
+          updateBuildingRooms();
+        }
+        dom.filterFloor.value = floor;
+        const index = state.csvRows.indexOf(row);
+        if (index >= 0) dom.buildingRoomSelect.value = String(index);
+      }
+    }
+
+    function revealRowInTable(row) {
+      dom.filterBuilding.value = getBuildingKey(row);
+      dom.filterFloor.value = state.csvColumns.floor
+        ? cleanValue(row[state.csvColumns.floor])
+        : "";
+      dom.filterDept.value = "";
+      dom.filterHygieneCategory.value = "";
+      dom.filterSearch.value = "";
+      syncBuildingSelection(row);
+    }
+
+    function selectRoomRecord(index) {
+      const record = state.csvRows[index];
+      if (!record) return false;
+      if (state.selectedRecord === record) {
+        clearSelectedRoom();
+        syncFilteredModelSelection();
+        renderDashboard();
+        return false;
+      }
+      state.selectedRoom = cleanValue(record[state.roomCol]);
+      state.selectedRecord = record;
+      state.selectedModelObjectIds = new Set(getModelObjectIdsForRows([record]));
+      syncBuildingSelection(record);
+      syncModelSelectionForRows([record]);
+      renderSelectedRoomRecords([record]);
+      renderDashboard();
+      return true;
+    }
+
+    function clearSelectedRoom() {
+      state.selectedRoom = "";
+      state.selectedRecord = null;
+      state.selectedModelObjectIds.clear();
+      renderSelectedRoomRecords([]);
+    }
+
+    function updateSelectionFromFilters() {
+      clearSelectedRoom();
+      syncFilteredModelSelection();
+      renderDashboard();
+    }
+
+    function toggleChartFilter(nextFilter) {
+      const current = state.chartFilter;
+      const isSameFilter = current?.type === nextFilter.type &&
+        current.key === nextFilter.key &&
+        JSON.stringify(current.areaTypes || [current.areaType]) ===
+          JSON.stringify(nextFilter.areaTypes || [nextFilter.areaType]);
+      state.chartFilter = isSameFilter ? null : nextFilter;
+      clearSelectedRoom();
+      state.selectionExtension?.clearSelection();
+      renderDashboard();
+      if (state.chartFilter) {
+        const filteredRows = getFilteredRows();
+        const firstRow = filteredRows[0];
+        if (firstRow) {
+          const rowIndex = state.csvRows.indexOf(firstRow);
+          requestAnimationFrame(() => {
+            dom.hygieneTableBody.querySelector(`[data-row-index="${rowIndex}"]`)
+              ?.scrollIntoView({ block: "center" });
+          });
+          if (filteredRows.length <= 250) void zoomToRows(filteredRows);
+        }
+      }
+    }
+
+    function resetDashboardFilters() {
+      dom.filterDept.value = "";
+      dom.filterBuilding.value = "";
+      dom.filterFloor.value = "";
+      dom.filterHygieneCategory.value = "";
+      dom.filterSearch.value = "";
+      dom.buildingSelect.value = "";
+      dom.buildingFloorSelect.value = "";
+      state.selectedRoomCategory = null;
+      state.chartFilter = null;
+      updateBuildingFloors();
+      clearSelectedRoom();
+      state.selectionExtension?.clearSelection();
+      renderDashboard();
+    }
+
+    function selectRoomByNumber(roomNumber) {
+      state.selectedRoom = cleanValue(roomNumber);
+      state.selectedRecord = null;
+
+      const records = state.roomMap.get(normalizeRoom(state.selectedRoom)) || [];
+      if (records.length === 1) {
+        state.selectedRecord = records[0];
+        syncBuildingSelection(records[0]);
+      }
+      state.selectedModelObjectIds = new Set(getModelObjectIdsForRows(records));
+      syncModelSelectionForRows(records);
+      renderSelectedRoomRecords(records);
+      renderDashboard();
+    }
+
+    function setCsvLoadStatus(message, isError = false) {
+      dom.csvLoadStatus.textContent = message;
+      dom.csvLoadStatus.style.color = isError ? "var(--danger)" : "var(--muted)";
+    }
+
+    async function loadCsvFromUrl(url, sourcePath) {
+      setCsvLoadStatus(`Loading ${sourcePath}...`);
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const text = decodeCsvBytes(await response.arrayBuffer());
+        const rowCount = applyCsvData(text);
+        dom.csvRawText.value = text;
+        setCsvLoadStatus(`Loaded ${rowCount.toLocaleString()} rows from ${sourcePath}.`);
+        log(`Loaded ${sourcePath}.`);
+      } catch (error) {
+        const message = error?.message || String(error);
+        setCsvLoadStatus(`Could not load ${sourcePath}: ${message}`, true);
+        log(`CSV load failed for ${sourcePath}: ${message}`);
+      }
+    }
+
+    async function loadBundledCsv() {
+      setCsvLoadStatus("Loading the 2026 logbook...");
+      try {
+        const currentLogbookResponse = await fetch("./AKH%20Logbuch_2026%20-%20Logbuch.csv");
+        if (currentLogbookResponse.ok) {
+          const currentLogbook = decodeCsvBytes(await currentLogbookResponse.arrayBuffer());
+          const rowCount = applyCsvData(currentLogbook);
+          dom.csvRawText.value = currentLogbook;
+          setCsvLoadStatus(`Loaded ${rowCount.toLocaleString()} rows from the 2026 logbook.`);
+          return;
+        }
+        if (currentLogbookResponse.status !== 404) {
+          throw new Error(`2026 logbook returned HTTP ${currentLogbookResponse.status}`);
+        }
+
+        const [hygieneResponse, logbookResponse] = await Promise.all([
+          fetch("./data/AKH_Hyg_v1.csv"),
+          fetch("./data/Logbuch_testv1.csv")
+        ]);
+        if (!hygieneResponse.ok) throw new Error(`AKH_Hyg_v1.csv returned HTTP ${hygieneResponse.status}`);
+        if (!logbookResponse.ok) throw new Error(`Logbuch_testv1.csv returned HTTP ${logbookResponse.status}`);
+        const [hygieneText, logbookText] = await Promise.all([
+          hygieneResponse.arrayBuffer().then(decodeCsvBytes),
+          logbookResponse.arrayBuffer().then(decodeCsvBytes)
+        ]);
+        const result = applyHygieneCsvData(hygieneText, logbookText);
+        dom.csvRawText.value = logbookText;
+        setCsvLoadStatus(
+          `Loaded ${result.rows.toLocaleString()} layout rows; ${result.matchedCount.toLocaleString()} joined to hygiene data.`
+        );
+      } catch (error) {
+        const message = error?.message || String(error);
+        setCsvLoadStatus(`Room data could not be loaded: ${message}`, true);
+        dom.hygieneJoinStatus.textContent = "Could not load both local CSV files.";
+        log(`Hygiene CSV load failed: ${message}`);
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".tab-view").forEach((v) => {
+        v.classList.toggle("active", v.id === `tab-${tabName}`);
+      });
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    dom.buildingButtons.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-value]");
+      if (!button || button.disabled) return;
+      dom.buildingSelect.value = button.dataset.value;
+      dom.buildingSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    dom.buildingFloorButtons.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-value]");
+      if (!button || button.disabled) return;
+      dom.buildingFloorSelect.value = button.dataset.value;
+      dom.buildingFloorSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    dom.buildingSelect.addEventListener("change", () => {
+      dom.filterBuilding.value = dom.buildingSelect.value;
+      dom.filterFloor.value = "";
+      dom.buildingFloorSelect.value = "";
+      updateBuildingFloors();
+      updateSelectionFromFilters();
+    });
+
+    dom.buildingFloorSelect.addEventListener("change", () => {
+      dom.filterFloor.value = dom.buildingFloorSelect.value;
+      updateBuildingRooms();
+      updateSelectionFromFilters();
+    });
+
+    dom.buildingRoomSelect.addEventListener("change", () => {
+      if (dom.buildingRoomSelect.value !== "") {
+        selectRoomRecord(Number(dom.buildingRoomSelect.value));
+      }
+    });
+
+    dom.colorByMode.addEventListener("change", () => {
+      state.colorByMode = dom.colorByMode.value;
+      renderDashboard();
+    });
+
+    dom.ghostMode.addEventListener("change", () => {
+      state.ghostMode = dom.ghostMode.value;
+      renderDashboard();
+    });
+
+    dom.resetVisualStateBtn.addEventListener("click", resetDashboardFilters);
+
+    dom.riskDistributionChart.addEventListener("click", (event) => {
+      const control = event.target.closest("[data-risk-key]");
+      if (control) toggleChartFilter({ type: "risk", key: control.dataset.riskKey });
+    });
+
+    dom.riskDistributionChart.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const control = event.target.closest("circle[data-risk-key]");
+      if (!control) return;
+      event.preventDefault();
+      toggleChartFilter({ type: "risk", key: control.dataset.riskKey });
+    });
+
+    dom.frequencyBreakdownChart.addEventListener("click", (event) => {
+      const control = event.target.closest("[data-frequency-key]");
+      if (!control) return;
+      toggleChartFilter({
+        type: "frequency",
+        key: control.dataset.frequencyKey,
+        areaTypes: JSON.parse(control.dataset.frequencyAreaTypes || "[]")
+      });
+    });
+
+    dom.loadSampleCsvBtn.addEventListener("click", () => {
+      try {
+        const rowCount = applyCsvData(DEFAULT_CSV, "room_number");
+        dom.csvRawText.value = DEFAULT_CSV;
+        setCsvLoadStatus(`Loaded ${rowCount} sample rows.`);
+      } catch (error) {
+        const message = error?.message || String(error);
+        setCsvLoadStatus(`Sample CSV could not be loaded: ${message}`, true);
+        log(`Sample CSV load failed: ${message}`);
+      }
+    });
+
+    dom.loadLayoutLogbookBtn.addEventListener("click", () => {
+      void loadBundledCsv();
+    });
+
+    dom.applyCsvBtn.addEventListener("click", () => {
+      try {
+        const rowCount = applyCsvData(dom.csvRawText.value, dom.roomNumberColSelect.value);
+        setCsvLoadStatus(`Linked ${rowCount.toLocaleString()} CSV rows.`);
+      } catch (error) {
+        const message = error?.message || String(error);
+        setCsvLoadStatus(`CSV could not be parsed: ${message}`, true);
+        log(`CSV parse failed: ${message}`);
+      }
+    });
+
+    dom.roomNumberColSelect.addEventListener("change", () => {
+      try {
+        const rowCount = applyCsvData(dom.csvRawText.value, dom.roomNumberColSelect.value);
+        setCsvLoadStatus(`Linked ${rowCount.toLocaleString()} CSV rows.`);
+      } catch (error) {
+        const message = error?.message || String(error);
+        setCsvLoadStatus(`CSV could not be parsed: ${message}`, true);
+        log(`CSV parse failed: ${message}`);
+      }
+    });
+
+    dom.csvFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = decodeCsvBytes(await file.arrayBuffer());
+        const rowCount = applyCsvData(text);
+        dom.csvRawText.value = text;
+        setCsvLoadStatus(`Loaded ${rowCount.toLocaleString()} rows from ${file.name}.`);
+      } catch (error) {
+        const message = error?.message || String(error);
+        setCsvLoadStatus(`CSV could not be loaded: ${message}`, true);
+        log(`CSV file load failed: ${message}`);
+      }
+    });
+
+    dom.filterBuilding.addEventListener("change", () => {
+      dom.buildingSelect.value = dom.filterBuilding.value;
+      dom.filterFloor.value = "";
+      dom.buildingFloorSelect.value = "";
+      updateBuildingFloors();
+      updateSelectionFromFilters();
+    });
+
+    dom.filterFloor.addEventListener("change", () => {
+      const buildingKey = dom.filterBuilding.value;
+      if (buildingKey && state.buildingChoices.has(buildingKey)) {
+        dom.buildingSelect.value = buildingKey;
+        dom.buildingFloorSelect.value = dom.filterFloor.value;
+        updateBuildingFloors();
+        updateBuildingRooms();
+      }
+      updateSelectionFromFilters();
+    });
+
+    [dom.filterDept, dom.filterHygieneCategory, dom.filterSearch].forEach((el) => {
+      el.addEventListener("input", updateSelectionFromFilters);
+      el.addEventListener("change", updateSelectionFromFilters);
+    });
+
+    dom.clearFiltersBtn.addEventListener("click", resetDashboardFilters);
+
+    dom.csvRawText.value = "";
+    void loadBundledCsv();
+    void loadSpeckleModel();
+  </script>
+</body>
+</html>
