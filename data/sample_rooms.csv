@@ -1,0 +1,9 @@
+room_number,room_name,department,floor,area_sqm,hvac_zone,occupancy_status,equipment_notes
+101,Main Emergency Triage,Emergency,Level 1,42.5,Zone-A1,Active,Triage vitals stations & ECG
+102,Resuscitation Bay 1,Emergency,Level 1,58.0,Zone-A1,Occupied,Defibrillator; ventilator; trauma boom
+104,Diagnostic Imaging CT-1,Radiology,Level 1,64.2,Zone-B2,Active,128-slice CT scanner & lead shielding
+108,Outpatient Consult A,Outpatient,Level 1,28.4,Zone-A2,Available,Exam bed; wall diagnostic set
+201,Surgical Suite 1,Surgery,Level 2,72.0,Zone-C1,Active,Laminar airflow; anesthesia & surgical lights
+202,Surgical Suite 2,Surgery,Level 2,71.5,Zone-C1,Available,Hybrid OR prep & C-arm power
+205,Post-Anesthesia Recovery,Surgery,Level 2,85.0,Zone-C2,Active,6 recovery bays with central telemetry
+210,Inpatient Ward Room 210,Inpatient Care,Level 2,34.0,Zone-D1,Occupied,Electric ICU/med-surg bed; nurse call
